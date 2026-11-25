@@ -7,7 +7,7 @@ export class DatabaseService {
   public db: any;
 
   private constructor() {
-    const dbPath = path.resolve(__dirname, '../../../ulms_database.sqlite');
+    const dbPath = process.env.ULMS_DATABASE_PATH || path.resolve(__dirname, '../../../ulms_database.sqlite');
     this.db = new DatabaseSync(dbPath);
     this.initTables();
   }

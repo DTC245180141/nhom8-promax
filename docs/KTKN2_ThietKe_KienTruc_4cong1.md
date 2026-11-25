@@ -19,8 +19,8 @@
 | **Xử lý giao dịch & Nhất quán dữ liệu** | Đơn giản (ACID Transactions trong 1 DB) | Phức tạp (Saga pattern, eventual consistency) | Đơn giản ở Giai đoạn 1; chuẩn bị Outbox Pattern sẵn sàng cho Giai đoạn 2 |
 
 ### 1.2. Quyết định kiến trúc (Architectural Decision Record - ADR)
-* **Quyết định:** Chọn **Modular Monolith** kết hợp **Domain-Driven Design (DDD)** và **Clean Architecture** cho Giai đoạn 1 (Khoa).
-* **Lý do lựa chọn:** Đáp ứng chính xác bài toán *"Tiến hóa kiến trúc theo quy mô"*. Bắt đầu tinh gọn, chi phí thấp, nhưng ranh giới phân hệ (Course, Assignment, Quiz, Grading, Forum, Notification, Identity) được cách ly tuyệt đối qua Contracts/Interfaces và In-memory Event Bus. Khi mở rộng toàn trường 30.000 SV, phân hệ **Quiz (Kiểm tra)** có thể tách thành dịch vụ phân tán độc lập trong thời gian < 2 tuần mà không làm xáo trộn các module khác.
+* **Quyết định kiến trúc đề xuất:** Dùng **Modular Monolith** với ranh giới module theo nghiệp vụ, hướng tới áp dụng **DDD** và **Clean Architecture**. Đây là kiến trúc mục tiêu cho giai đoạn 1, không phải mô tả rằng mọi nguyên tắc đã hoàn thiện trong mã prototype.
+* **Lý do lựa chọn:** Bắt đầu tinh gọn, chi phí thấp, nhưng giữ ranh giới các phân hệ để có thể tiến hóa khi quy mô tăng. Prototype hiện tại đã chia router theo phân hệ và dùng In-memory Event Bus; phần lớn controller vẫn truy cập trực tiếp SQLite, vì vậy chưa có ranh giới Contracts/Interfaces cách ly tuyệt đối. Mục tiêu tách Quiz dưới 2 tuần là tiêu chí thiết kế cần được kiểm chứng, không phải kết quả đã đo.
 
 ---
 
@@ -49,45 +49,51 @@ graph TD
         Gateway --> ForumMod["Forum Module"]
         Gateway --> NotifMod["Notification Module"]
         
-        QuizMod -.->|"Domain Event: QuizSubmitted"| EventBus["In-Memory Event Bus / MediatR"]
+        QuizMod -.->|"Domain Event: QuizSubmitted"| EventBus["In-Memory Event Bus"]
         AssignMod -.->|"Domain Event: AssignmentTurnedIn"| EventBus
         EventBus --> GradeMod
         EventBus --> NotifMod
     end
     
-    subgraph Storage ["Dữ liệu (Database per Module)"]
-        CourseMod --> DBCourse[("Course DB Schema")]
-        AssignMod --> DBAssign[("Assignment DB Schema")]
-        QuizMod --> DBQuiz[("Quiz DB Schema")]
-        AuthMod --> DBAuth[("Auth DB Schema")]
+    subgraph Storage ["Prototype: SQLite chung, bảng được nhóm theo phân hệ"]
+        CourseMod --> DBCourse[("Course tables")]
+        AssignMod --> DBAssign[("Assignment tables")]
+        QuizMod --> DBQuiz[("Quiz tables")]
+        AuthMod --> DBAuth[("Auth tables")]
+        GradeMod --> DBGrade[("Grading tables")]
+        ForumMod --> DBForum[("Forum tables")]
+        NotifMod --> DBNotif[("Notification tables")]
     end
 ```
 
 ### 2.2. Process View (Khung nhìn tiến trình & Xử lý đồng thời)
-* **Xử lý đồng thời (Concurrency Handling):**
-  * Sử dụng cơ chế **Optimistic Locking (Khóa lạc quan qua versioning)** hoặc **Idempotency Key** khi sinh viên nộp bài thi/bài tập nhằm loại bỏ triệt để hiện tượng ghi đè kết quả hoặc nộp trùng lặp (double submission).
-  * Bộ đệm **Redis Cache** lưu tạm phiên làm bài trắc nghiệm (Draft State) mỗi khi sinh viên tick chọn đáp án. Khi máy chủ database bận hoặc đứt kết nối, trạng thái làm bài không bị mất.
+* **Thiết kế mục tiêu cho xử lý đồng thời:**
+  * Dùng **Optimistic Locking** với version khi cập nhật bài làm; bổ sung **Idempotency Key** nếu cần xử lý retry từ client mà vẫn trả lại cùng kết quả.
+  * Có thể dùng **Redis** làm bộ đệm bản nháp nếu yêu cầu lưu bài liên tục và khôi phục khi dịch vụ gián đoạn.
+* **Trong prototype hiện tại:** SQLite lưu bài làm; API Quiz dùng version check và từ chối yêu cầu nộp lại sau khi đã nộp. Chưa có Idempotency Key, tự lưu nháp hoặc Redis, do đó chưa đáp ứng QAS 0% mất dữ liệu/khôi phục.
 
 ### 2.3. Development View (Khung nhìn phát triển)
-* Cấu trúc thư mục mã nguồn theo chuẩn **Clean Architecture / Ports & Adapters**:
+* **Cấu trúc mục tiêu** theo **Clean Architecture / Ports & Adapters**:
   * `domain/`: Chứa Enterprise Business Rules, Entities, Value Objects, Domain Events (không phụ thuộc bất kỳ thư viện ngoài nào).
   * `application/`: Chứa Use Cases, DTOs, Service Interfaces.
   * `infrastructure/`: Hiện thực Database Repositories, Caching, Event Dispatcher, External Adapters.
   * `api/` (Presentation): REST Controllers, Middlewares, Authentication Guards.
+* **Cấu trúc prototype:** các phân hệ hiện chủ yếu có `api/` controller; Identity có thêm `application/`, `domain/`, `infrastructure/`. Vì vậy, prototype mới thể hiện cách chia module, chưa áp dụng đầy đủ các lớp trên cho mọi phân hệ.
 
 ### 2.4. Physical / Deployment View (Khung nhìn triển khai)
-* **Giai đoạn 1 (Khoa - 2.000 SV):**
+* **Prototype đang có:** Node.js/Express chạy một tiến trình, SQLite dùng chung và In-memory Event Bus. Đây là cấu hình demo cục bộ, chưa phải cấu hình được kiểm chứng cho 2.000 sinh viên.
+* **Kiến trúc triển khai mục tiêu — Giai đoạn 1 (Khoa - 2.000 SV):**
   * 01 Web/Application Server chạy container Docker.
   * 01 Nginx Reverse Proxy (SSL Termination, Rate Limiting).
   * 01 PostgreSQL Database (Schemas tách biệt cho từng module).
   * 01 Redis Instance (Cache & Session store).
-* **Giai đoạn 2 (Toàn trường - 30.000 SV):**
+* **Kiến trúc triển khai mục tiêu — Giai đoạn 2 (Toàn trường - 30.000 SV):**
   * Load Balancer phân tải vào Cụm Core LMS.
   * Tách module `Quiz/Exam Service` thành cụm Pods/Containers riêng chạy Auto-scaling.
   * Database thiết lập mô hình Read-Write Replica.
 
 ### 2.5. +1 Scenarios (Use Case trọng yếu: Nộp bài thi đồng thời)
-* Minh họa luồng nộp bài kiểm tra đồng thời (Sequence Diagram xử lý tranh chấp & đảm bảo 0% mất dữ liệu).
+* Sequence diagram dưới đây mô tả **luồng mục tiêu** có cache bản nháp và kiểm soát idempotency; không phải toàn bộ luồng đã có trong prototype.
 
 ```mermaid
 sequenceDiagram
@@ -118,3 +124,5 @@ sequenceDiagram
         Web-->>SV: Hiển thị: "Nộp bài thành công lúc HH:mm:ss"
     end
 ```
+
+> Trong prototype, API chưa dùng Redis hoặc Idempotency Key; nếu gửi lại sau khi nộp, request thứ hai nhận HTTP 400. Vì vậy, sơ đồ và chỉ tiêu 0% mất dữ liệu là mục tiêu kiến trúc, chưa phải năng lực đã kiểm chứng.

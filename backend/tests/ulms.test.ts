@@ -7,11 +7,22 @@ describe('U-LMS Modular Architecture & Core Flow Tests', () => {
   let app: any;
   let studentToken: string;
   let lecturerToken: string;
+  let testQuizId: string | undefined;
 
   beforeAll(() => {
     DatabaseService.getInstance();
     seedDatabase();
     app = createApp();
+  });
+
+  afterAll(() => {
+    if (!testQuizId) return;
+
+    const db = DatabaseService.getInstance().db;
+    db.prepare('DELETE FROM grades WHERE item_id = ?').run(testQuizId);
+    db.prepare('DELETE FROM quiz_attempts WHERE quiz_id = ?').run(testQuizId);
+    db.prepare('DELETE FROM questions WHERE quiz_id = ?').run(testQuizId);
+    db.prepare('DELETE FROM quizzes WHERE id = ?').run(testQuizId);
   });
 
   it('1. Health check endpoint - Sẵn sàng tiến hóa', async () => {
@@ -53,41 +64,53 @@ describe('U-LMS Modular Architecture & Core Flow Tests', () => {
     expect(res.body[0].code).toBe('IT401');
   });
 
-  it('5. Quiz & Concurrency Module - Sinh viên làm bài và nộp bài thi trắc nghiệm', async () => {
-    // Lấy bài kiểm tra
+  it('5. Quiz Module - Sinh viên làm bài và nộp bài thi trắc nghiệm', async () => {
     const coursesRes = await request(app)
       .get('/api/courses')
       .set('Authorization', `Bearer ${studentToken}`);
     const courseId = coursesRes.body[0].id;
 
-    const quizListRes = await request(app)
-      .get(`/api/quizzes/course/${courseId}`)
-      .set('Authorization', `Bearer ${studentToken}`);
-    expect(quizListRes.status).toBe(200);
-    const quiz = quizListRes.body[0];
+    const createQuizRes = await request(app)
+      .post('/api/quizzes')
+      .set('Authorization', `Bearer ${lecturerToken}`)
+      .send({
+        courseId,
+        title: `Jest quiz ${Date.now()}`,
+        durationMinutes: 10,
+        questions: [{
+          content: 'Which option is correct?',
+          options: ['Correct', 'Incorrect'],
+          correctOptionIndex: 0,
+        }],
+      });
+    expect(createQuizRes.status).toBe(201);
+    testQuizId = createQuizRes.body.id;
 
-    // Lấy đề thi
     const takeRes = await request(app)
-      .get(`/api/quizzes/${quiz.id}/take`)
+      .get(`/api/quizzes/${testQuizId}/take`)
       .set('Authorization', `Bearer ${studentToken}`);
     expect(takeRes.status).toBe(200);
     expect(takeRes.body.questions.length).toBeGreaterThan(0);
 
-    // Chuẩn bị câu trả lời
     const answers: any = {};
     for (const q of takeRes.body.questions) {
-      answers[q.id] = 0; // Chọn đáp án
+      answers[q.id] = 0;
     }
 
-    // Nộp bài thi
-    const submitRes = await request(app)
-      .post(`/api/quizzes/${quiz.id}/submit`)
-      .set('Authorization', `Bearer ${studentToken}`)
-      .send({ answers });
+    const submitResponses = await Promise.all([
+      request(app)
+        .post(`/api/quizzes/${testQuizId}/submit`)
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({ answers }),
+      request(app)
+        .post(`/api/quizzes/${testQuizId}/submit`)
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({ answers }),
+    ]);
 
-    expect(submitRes.status).toBe(200);
-    expect(submitRes.body.message).toContain('thành công');
-    expect(typeof submitRes.body.score).toBe('number');
+    expect(submitResponses.filter((res) => res.status === 200)).toHaveLength(1);
+    expect(submitResponses.filter((res) => res.status === 400)).toHaveLength(1);
+    expect(typeof submitResponses.find((res) => res.status === 200)?.body.score).toBe('number');
   });
 
   it('6. Grading Module - Bảng điểm tự động đồng bộ qua Event Bus', async () => {
@@ -96,7 +119,6 @@ describe('U-LMS Modular Architecture & Core Flow Tests', () => {
       .set('Authorization', `Bearer ${studentToken}`);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBeGreaterThan(0);
-    expect(res.body[0].item_type).toBe('QUIZ');
+    expect(res.body.some((grade: any) => grade.item_id === testQuizId && grade.item_type === 'QUIZ')).toBe(true);
   });
 });

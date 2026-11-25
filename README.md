@@ -15,11 +15,11 @@ c:\doan4nguoi\
 ├── backend\
 │   ├── src\
 │   │   ├── shared\                            # Hạt nhân dùng chung (Event Bus, SQLite Database, Auth Middleware)
-│   │   │   ├── events\event-bus.ts            # In-memory Domain Event Bus (Tương thích Kafka/RabbitMQ)
-│   │   │   ├── database\database.service.ts   # Database SQLite với 7 schemas phân hệ
+│   │   │   ├── events\event-bus.ts            # In-memory Domain Event Bus
+│   │   │   ├── database\database.service.ts   # Một SQLite database, các bảng nhóm theo phân hệ
 │   │   │   ├── database\seed.ts               # Khởi tạo dữ liệu mẫu tự động
 │   │   │   └── middleware\auth.middleware.ts  # Xác thực JWT & phân quyền RBAC
-│   │   ├── modules\                           # 7 Bounded Contexts độc lập (Clean Architecture)
+│   │   ├── modules\                           # Các phân hệ trong Modular Monolith; cấu trúc lớp chưa đồng nhất
 │   │   │   ├── identity\                      # Quản lý tài khoản, đăng nhập, token
 │   │   │   ├── course\                        # Lớp học phần, bài giảng, tài liệu
 │   │   │   ├── assignment\                    # Giao bài tập, nộp bài, Versioning Concurrency
@@ -29,11 +29,11 @@ c:\doan4nguoi\
 │   │   │   └── notification\                  # Thông báo tự động theo sự kiện
 │   │   └── main.ts                            # Khởi động máy chủ Express
 │   ├── tests\
-│   │   └── ulms.test.ts                       # Bộ kiểm thử tự động Jest (100% Passed)
+│   │   └── ulms.test.ts                       # Jest tests cho một số luồng cốt lõi
 │   ├── package.json
 │   └── tsconfig.json
 ├── frontend\
-│   └── index.html                             # Giao diện web trực quan đầy đủ tính năng & mô phỏng Concurrency
+│   └── www\index.html                         # Giao diện web demo
 └── README.md
 ```
 
@@ -42,26 +42,26 @@ c:\doan4nguoi\
 ## 2. Hướng dẫn chạy và nghiệm thu
 
 ### 2.1. Khởi chạy Backend
-Backend đã được build và đang chạy nền tại cổng `5000`:
-* Endpoint kiểm tra tình trạng: `http://localhost:5000/health`
-* Khởi động lại (nếu cần):
+Khởi chạy backend từ PowerShell:
   ```powershell
-  cd c:\doan4nguoi\backend
+  Set-Location C:\doan4nguoi\backend
   npm run build
   npm start
   ```
+* Endpoint kiểm tra tình trạng: `http://localhost:5000/health`
+* Dùng `Ctrl+C` để dừng backend.
 
 ### 2.2. Chạy kiểm thử tự động (Automated Tests)
-Kiểm thử tự động cho toàn bộ luồng nghiệp vụ và tính sẵn sàng của kiến trúc:
+Chạy các kiểm thử tự động cho một số luồng nghiệp vụ cốt lõi:
 ```powershell
-cd c:\doan4nguoi\backend
+Set-Location C:\doan4nguoi\backend
 npm test
 ```
-*Kết quả:* **6/6 test cases Passed** (Health check, Login Giảng viên, Login Sinh viên, Khóa học, Thi Quiz tự chấm, Đồng bộ Event Bus sang Bảng điểm).
+Các test bao gồm health check, đăng nhập, truy vấn khóa học, tạo/làm/nộp quiz (kể cả gửi hai yêu cầu nộp gần đồng thời) và đồng bộ điểm. Chạy lệnh để xem kết quả hiện tại; đây chưa phải kiểm thử tải 5.000 CCU hay đo coverage.
 
 ### 2.3. Trải nghiệm Giao diện Web (Frontend)
-Mở trực tiếp file `frontend/index.html` trên trình duyệt:
-* Đường dẫn: [index.html](file:///c:/doan4nguoi/frontend/index.html)
+Mở file `frontend\www\index.html` trên trình duyệt khi backend đang chạy:
+* Đường dẫn: [index.html](./frontend/www/index.html)
 * **Tài khoản Giảng viên:** `giangvien@ulms.edu.vn` (Mật khẩu: `123456`)
 * **Tài khoản Sinh viên:** `sinhvien1@ulms.edu.vn` (Mật khẩu: `123456`)
 * **Tính năng nổi bật:** Chuyển đổi nhanh vai trò Giảng viên/Sinh viên, làm bài thi Quiz trắc nghiệm chấm điểm tự động, và tab **"Giám sát Kiến trúc & Concurrency"** cho phép bấm test 50 requests đồng thời.

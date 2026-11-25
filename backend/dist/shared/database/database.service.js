@@ -11,7 +11,7 @@ class DatabaseService {
     static instance;
     db;
     constructor() {
-        const dbPath = path_1.default.resolve(__dirname, '../../../ulms_database.sqlite');
+        const dbPath = process.env.ULMS_DATABASE_PATH || path_1.default.resolve(__dirname, '../../../ulms_database.sqlite');
         this.db = new node_sqlite_1.DatabaseSync(dbPath);
         this.initTables();
     }
