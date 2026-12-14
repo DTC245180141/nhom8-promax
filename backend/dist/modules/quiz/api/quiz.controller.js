@@ -73,12 +73,27 @@ router.get('/:id/take', auth_middleware_1.authMiddleware, (0, auth_middleware_1.
         return;
     }
     // Khởi tạo attempt nếu chưa có
-    if (!existingAttempt) {
+    let attemptRecord = existingAttempt;
+    if (!attemptRecord) {
+        const attemptId = (0, uuid_1.v4)();
+        const startedAt = new Date().toISOString();
         const insertAttempt = db.prepare(`
       INSERT INTO quiz_attempts (id, quiz_id, student_id, answers_json, started_at, status, version)
       VALUES (?, ?, ?, ?, ?, 'IN_PROGRESS', 1)
     `);
-        insertAttempt.run((0, uuid_1.v4)(), quizId, studentId, JSON.stringify({}), new Date().toISOString());
+        insertAttempt.run(attemptId, quizId, studentId, JSON.stringify({}), startedAt);
+        attemptRecord = { id: attemptId, answers_json: '{}', started_at: startedAt, version: 1, status: 'IN_PROGRESS' };
+    }
+    // Tính thời gian còn lại (giây) để đồng bộ đồng hồ khi khôi phục phiên thi
+    const elapsedSeconds = Math.floor((Date.now() - new Date(attemptRecord.started_at).getTime()) / 1000);
+    const totalSeconds = quiz.duration_minutes * 60;
+    const remainingSeconds = Math.max(0, totalSeconds - elapsedSeconds);
+    let savedAnswers = {};
+    try {
+        savedAnswers = JSON.parse(attemptRecord.answers_json || '{}');
+    }
+    catch {
+        savedAnswers = {};
     }
     // Lấy câu hỏi và ẩn correct_option_index
     const qStmt = db.prepare('SELECT id, content, options_json FROM questions WHERE quiz_id = ?');
@@ -93,14 +108,92 @@ router.get('/:id/take', auth_middleware_1.authMiddleware, (0, auth_middleware_1.
             title: quiz.title,
             durationMinutes: quiz.duration_minutes,
         },
+        attempt: {
+            id: attemptRecord.id,
+            version: attemptRecord.version,
+            startedAt: attemptRecord.started_at,
+            remainingSeconds,
+            savedAnswers,
+        },
         questions,
     });
 });
-// Sinh viên nộp bài thi trắc nghiệm (Chấm điểm tự động & Xử lý đồng thời cao điểm)
+// Lưu nháp bài thi định kỳ (Phục hồi bài làm khi lỗi mạng/reload trang - QAS-02)
+router.put('/:id/draft', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('STUDENT'), (req, res) => {
+    const quizId = req.params.id;
+    const studentId = req.user.id;
+    const { answers } = req.body;
+    const attempt = db.prepare('SELECT * FROM quiz_attempts WHERE quiz_id = ? AND student_id = ?').get(quizId, studentId);
+    if (!attempt) {
+        res.status(404).json({ error: 'Không tìm thấy phiên làm bài' });
+        return;
+    }
+    if (attempt.status === 'SUBMITTED') {
+        res.status(400).json({ error: 'Bài thi đã nộp, không thể lưu nháp' });
+        return;
+    }
+    const savedAt = new Date().toISOString();
+    db.prepare('UPDATE quiz_attempts SET answers_json = ? WHERE id = ? AND status = ?').run(JSON.stringify(answers || {}), attempt.id, 'IN_PROGRESS');
+    res.json({ message: 'Đã lưu nháp bài thi', savedAt });
+});
+// Sinh viên xem kết quả & đáp án sau khi đã nộp bài
+router.get('/:id/result', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('STUDENT'), (req, res) => {
+    const quizId = req.params.id;
+    const studentId = req.user.id;
+    const quiz = db.prepare('SELECT id, title, duration_minutes FROM quizzes WHERE id = ?').get(quizId);
+    const attempt = db.prepare('SELECT * FROM quiz_attempts WHERE quiz_id = ? AND student_id = ?').get(quizId, studentId);
+    if (!quiz || !attempt || attempt.status !== 'SUBMITTED') {
+        res.status(404).json({ error: 'Chưa có kết quả bài thi đã nộp' });
+        return;
+    }
+    const studentAnswers = JSON.parse(attempt.answers_json || '{}');
+    const questions = db.prepare('SELECT id, content, options_json, correct_option_index FROM questions WHERE quiz_id = ?').all(quizId).map((q) => ({
+        id: q.id,
+        content: q.content,
+        options: JSON.parse(q.options_json),
+        correctOptionIndex: q.correct_option_index,
+        selectedOptionIndex: studentAnswers[q.id] ?? null,
+    }));
+    res.json({
+        quiz,
+        attempt: {
+            score: attempt.score,
+            startedAt: attempt.started_at,
+            submittedAt: attempt.submitted_at,
+            version: attempt.version,
+        },
+        questions,
+    });
+});
+// Giảng viên xem danh sách lượt làm bài và điểm của sinh viên
+router.get('/:id/attempts', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('LECTURER', 'ADMIN'), (req, res) => {
+    const quizId = req.params.id;
+    const attempts = db.prepare(`
+    SELECT qa.id, qa.score, qa.started_at, qa.submitted_at, qa.status, qa.version, u.code as student_code, u.name as student_name
+    FROM quiz_attempts qa
+    JOIN users u ON qa.student_id = u.id
+    WHERE qa.quiz_id = ?
+    ORDER BY qa.submitted_at DESC
+  `).all(quizId);
+    res.json(attempts);
+});
+// Sinh viên nộp bài thi trắc nghiệm (Chấm điểm tự động, Idempotency Key & Optimistic Locking)
 router.post('/:id/submit', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('STUDENT'), (req, res) => {
     const quizId = req.params.id;
     const studentId = req.user.id;
     const { answers } = req.body; // Map: { [questionId: string]: number }
+    const idempotencyKey = req.header('X-Idempotency-Key');
+    const endpointKey = `/api/quizzes/${quizId}/submit`;
+    if (idempotencyKey) {
+        const saved = db
+            .prepare('SELECT response_status, response_body FROM idempotency_keys WHERE key = ? AND endpoint = ? AND user_id = ?')
+            .get(idempotencyKey, endpointKey, studentId);
+        if (saved) {
+            const parsedBody = JSON.parse(saved.response_body);
+            res.status(saved.response_status).json({ ...parsedBody, idempotentReplay: true });
+            return;
+        }
+    }
     const attemptStmt = db.prepare('SELECT * FROM quiz_attempts WHERE quiz_id = ? AND student_id = ?');
     const attempt = attemptStmt.get(quizId, studentId);
     if (!attempt) {
@@ -141,12 +234,24 @@ router.post('/:id/submit', auth_middleware_1.authMiddleware, (0, auth_middleware
         occurredOn: new Date(),
         payload: { quizId, studentId, score, submittedAt },
     });
-    res.json({
+    const responseBody = {
         message: 'Nộp bài thi thành công',
         score,
         correctCount,
         totalQuestions,
         submittedAt,
-    });
+    };
+    if (idempotencyKey) {
+        try {
+            db.prepare(`
+        INSERT OR IGNORE INTO idempotency_keys (key, endpoint, user_id, response_status, response_body, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(idempotencyKey, endpointKey, studentId, 200, JSON.stringify(responseBody), submittedAt);
+        }
+        catch {
+            // Ignore concurrent insert
+        }
+    }
+    res.json(responseBody);
 });
 exports.quizRouter = router;

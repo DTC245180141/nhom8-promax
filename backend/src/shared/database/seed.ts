@@ -33,18 +33,23 @@ export function seedDatabase(): void {
   userStmt.run(student1Id, 'SV001', 'Trần Thị Mai', 'sinhvien1@ulms.edu.vn', passHash, 'STUDENT', 'Khoa CNTT', now);
   userStmt.run(student2Id, 'SV002', 'Lê Hoàng Nam', 'sinhvien2@ulms.edu.vn', passHash, 'STUDENT', 'Khoa CNTT', now);
 
-  // 2. Tạo Môn học mẫu: Kiến trúc Phần mềm
+  // 2. Tạo Môn học mẫu: Kiến trúc Phần mềm (đảm bảo IT401 đứng đầu)
   const courseId = uuidv4();
+  const course2Id = uuidv4();
+  const course2Time = new Date(Date.now() + 1000).toISOString();
   const courseStmt = db.prepare(`
     INSERT INTO courses (id, code, title, lecturer_id, semester, created_at)
     VALUES (?, ?, ?, ?, ?, ?)
   `);
   courseStmt.run(courseId, 'IT401', 'Kiến trúc Phần mềm Tiên tiến', lecturerId, 'HK1-2026', now);
+  courseStmt.run(course2Id, 'IT402', 'Phát triển Ứng dụng Web & Di động Phân tán', lecturerId, 'HK1-2026', course2Time);
 
   // 3. Ghi danh sinh viên vào môn học
   const enrollStmt = db.prepare('INSERT INTO enrollments (id, course_id, student_id, enrolled_at) VALUES (?, ?, ?, ?)');
   enrollStmt.run(uuidv4(), courseId, student1Id, now);
   enrollStmt.run(uuidv4(), courseId, student2Id, now);
+  enrollStmt.run(uuidv4(), course2Id, student1Id, now);
+  enrollStmt.run(uuidv4(), course2Id, student2Id, now);
 
   // 4. Tạo Bài giảng mẫu
   const lectureStmt = db.prepare(`
@@ -65,6 +70,15 @@ export function seedDatabase(): void {
     'Chương 2: Mô hình 4+1 Views & Phân tích Đánh đổi Kiến trúc',
     'Tìm hiểu về Logical, Process, Development, Physical view và kịch bản thực thi.',
     'https://ulms.edu.vn/materials/chuong2-4plus1.pdf',
+    now
+  );
+
+  lectureStmt.run(
+    uuidv4(),
+    course2Id,
+    'Chương 1: Kiến trúc RESTful API, Stateless JWT & Tối ưu Trình duyệt',
+    'Giới thiệu nguyên lý thiết kế API chuẩn hóa, xác thực phi trạng thái bằng JSON Web Token và kỹ thuật lưu nháp phía client (LocalStorage) để chống mất dữ liệu.',
+    'https://ulms.edu.vn/materials/it402-chuong1.pdf',
     now
   );
 
@@ -110,7 +124,7 @@ export function seedDatabase(): void {
   );
 
   qStmt.run(
-    quizId,
+    uuidv4(),
     quizId,
     'Trong kịch bản chất lượng (QAS) chuẩn SEI, yếu tố nào xác định con số định lượng kiểm chứng?',
     JSON.stringify(['Source', 'Environment', 'Response Measure', 'Artifact']),
@@ -143,6 +157,19 @@ export function seedDatabase(): void {
     'LECTURER',
     'Thảo luận về bài toán Concurrency khi sinh viên nộp bài thi đồng thời',
     'Các em lưu ý áp dụng cơ chế Khóa lạc quan (Optimistic Concurrency Control qua versioning) để giải quyết tình huống hàng ngàn sinh viên bấm nộp bài cùng 1 giây nhé!',
+    now
+  );
+
+  // 8. Tạo thông báo mẫu ban đầu
+  const notifStmt = db.prepare(`
+    INSERT INTO notifications (id, user_id, title, message, is_read, created_at)
+    VALUES (?, ?, ?, ?, 0, ?)
+  `);
+  notifStmt.run(
+    uuidv4(),
+    student1Id,
+    'Chào mừng đến với U-LMS Học kỳ 1 - 2026',
+    'Bạn đã được ghi danh vào 2 lớp học phần (IT401, IT402). Hãy kiểm tra bài giảng và bài tập mới!',
     now
   );
 

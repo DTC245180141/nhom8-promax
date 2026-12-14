@@ -52,11 +52,12 @@ router.get('/my-grades', authMiddleware, requireRole('STUDENT'), (req: Authentic
 router.get('/course/:courseId', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
   const courseId = req.params.courseId;
   const stmt = db.prepare(`
-    SELECT g.*, u.name as student_name, u.code as student_code
+    SELECT g.*, u.name as student_name, u.code as student_code, c.code as course_code, c.title as course_title
     FROM grades g
     JOIN users u ON g.student_id = u.id
+    JOIN courses c ON g.course_id = c.id
     WHERE g.course_id = ?
-    ORDER BY u.code ASC
+    ORDER BY u.code ASC, g.graded_at DESC
   `);
   res.json(stmt.all(courseId));
 });

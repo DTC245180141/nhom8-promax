@@ -39,4 +39,10 @@ router.post('/login', async (req, res) => {
 router.get('/me', auth_middleware_1.authMiddleware, (req, res) => {
     res.json({ user: req.user });
 });
+router.get('/users', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('ADMIN', 'LECTURER'), (req, res) => {
+    const requestedRole = typeof req.query.role === 'string' ? req.query.role : undefined;
+    const effectiveRole = req.user.role === 'LECTURER' ? 'STUDENT' : requestedRole;
+    const users = service.listUsers(effectiveRole);
+    res.json(users);
+});
 exports.identityRouter = router;

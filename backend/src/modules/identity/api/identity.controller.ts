@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { IdentityService } from '../application/identity.service';
 import { IdentityRepository } from '../infrastructure/identity.repository';
-import { authMiddleware, AuthenticatedRequest } from '../../../shared/middleware/auth.middleware';
+import { authMiddleware, AuthenticatedRequest, requireRole } from '../../../shared/middleware/auth.middleware';
 
 const router = Router();
 const repo = new IdentityRepository();
@@ -37,6 +37,13 @@ router.post('/login', async (req: Request, res: Response) => {
 
 router.get('/me', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
   res.json({ user: req.user });
+});
+
+router.get('/users', authMiddleware, requireRole('ADMIN', 'LECTURER'), (req: AuthenticatedRequest, res: Response) => {
+  const requestedRole = typeof req.query.role === 'string' ? req.query.role : undefined;
+  const effectiveRole = req.user!.role === 'LECTURER' ? 'STUDENT' : requestedRole;
+  const users = service.listUsers(effectiveRole);
+  res.json(users);
 });
 
 export const identityRouter = router;

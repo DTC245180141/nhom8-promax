@@ -121,4 +121,99 @@ describe('U-LMS Modular Architecture & Core Flow Tests', () => {
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body.some((grade: any) => grade.item_id === testQuizId && grade.item_type === 'QUIZ')).toBe(true);
   });
+
+  it('7. Quiz Module - Lưu nháp, phục hồi bài làm và Idempotency Key replay', async () => {
+    const coursesRes = await request(app)
+      .get('/api/courses')
+      .set('Authorization', `Bearer ${studentToken}`);
+    const courseId = coursesRes.body[0].id;
+
+    const createRes = await request(app)
+      .post('/api/quizzes')
+      .set('Authorization', `Bearer ${lecturerToken}`)
+      .send({
+        courseId,
+        title: `Idempotent Quiz ${Date.now()}`,
+        durationMinutes: 20,
+        questions: [{ content: '1 + 1 = ?', options: ['1', '2'], correctOptionIndex: 1 }],
+      });
+    expect(createRes.status).toBe(201);
+    const quizId = createRes.body.id;
+
+    const take1 = await request(app)
+      .get(`/api/quizzes/${quizId}/take`)
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(take1.status).toBe(200);
+    const qId = take1.body.questions[0].id;
+
+    const draftRes = await request(app)
+      .put(`/api/quizzes/${quizId}/draft`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ answers: { [qId]: 1 } });
+    expect(draftRes.status).toBe(200);
+
+    const take2 = await request(app)
+      .get(`/api/quizzes/${quizId}/take`)
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(take2.status).toBe(200);
+    expect(take2.body.attempt.savedAnswers[qId]).toBe(1);
+
+    const idemKey = `idem_${Date.now()}`;
+    const sub1 = await request(app)
+      .post(`/api/quizzes/${quizId}/submit`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .set('X-Idempotency-Key', idemKey)
+      .send({ answers: { [qId]: 1 } });
+    expect(sub1.status).toBe(200);
+    expect(sub1.body.score).toBe(10);
+
+    const sub2 = await request(app)
+      .post(`/api/quizzes/${quizId}/submit`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .set('X-Idempotency-Key', idemKey)
+      .send({ answers: { [qId]: 1 } });
+    expect(sub2.status).toBe(200);
+    expect(sub2.body.idempotentReplay).toBe(true);
+    expect(sub2.body.score).toBe(10);
+
+    const db = DatabaseService.getInstance().db;
+    db.prepare('DELETE FROM grades WHERE item_id = ?').run(quizId);
+    db.prepare('DELETE FROM quiz_attempts WHERE quiz_id = ?').run(quizId);
+    db.prepare('DELETE FROM questions WHERE quiz_id = ?').run(quizId);
+    db.prepare('DELETE FROM quizzes WHERE id = ?').run(quizId);
+  });
+
+  it('8. Assignment Module - Optimistic Locking chặn tranh chấp 409 Conflict', async () => {
+    const coursesRes = await request(app)
+      .get('/api/courses')
+      .set('Authorization', `Bearer ${studentToken}`);
+    const courseId = coursesRes.body[0].id;
+
+    const assignRes = await request(app)
+      .get(`/api/assignments/course/${courseId}`)
+      .set('Authorization', `Bearer ${studentToken}`);
+    const target = assignRes.body[0];
+    const currentVersion = target.submission ? target.submission.version : 0;
+
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, (_, i) =>
+        request(app)
+          .post(`/api/assignments/${target.id}/submit`)
+          .set('Authorization', `Bearer ${studentToken}`)
+          .send({ submittedText: `Concurrent ${i}`, expectedVersion: currentVersion })
+      )
+    );
+    expect(responses.filter((r) => r.status === 200 || r.status === 201)).toHaveLength(1);
+    expect(responses.filter((r) => r.status === 409)).toHaveLength(4);
+  });
+
+  it('9. System Metrics & Event Bus Telemetry hoạt động', async () => {
+    const res = await request(app)
+      .get('/api/system/metrics')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.counts.courses).toBeGreaterThanOrEqual(2);
+    expect(Array.isArray(res.body.recentEvents)).toBe(true);
+    expect(res.body.recentEvents.length).toBeGreaterThan(0);
+  });
 });

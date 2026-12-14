@@ -51,46 +51,101 @@ router.post('/', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: Authent
   res.status(201).json({ id, courseId, title, description, deadline, createdAt });
 });
 
-// Sinh viên nộp bài tập (Có xử lý Idempotency & Versioning chống tranh chấp)
+// Sinh viên nộp bài tập (Có xử lý Idempotency Key & Optimistic Locking qua version)
 router.post('/:id/submit', authMiddleware, requireRole('STUDENT'), (req: AuthenticatedRequest, res: Response) => {
   const assignmentId = req.params.id;
   const studentId = req.user!.id;
-  const { fileUrl, submittedText } = req.body;
+  const { fileUrl, submittedText, expectedVersion } = req.body;
+  const idempotencyKey = req.header('X-Idempotency-Key');
+  const endpointKey = `/api/assignments/${assignmentId}/submit`;
+
+  if (idempotencyKey) {
+    const saved = db
+      .prepare('SELECT response_status, response_body FROM idempotency_keys WHERE key = ? AND endpoint = ? AND user_id = ?')
+      .get(idempotencyKey, endpointKey, studentId) as any;
+    if (saved) {
+      const parsedBody = JSON.parse(saved.response_body);
+      res.status(saved.response_status).json({ ...parsedBody, idempotentReplay: true });
+      return;
+    }
+  }
 
   const now = new Date().toISOString();
   const existingStmt = db.prepare('SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?');
   const existing = existingStmt.get(assignmentId, studentId) as any;
 
+  const saveIdempotency = (status: number, body: Record<string, any>) => {
+    if (!idempotencyKey) return;
+    try {
+      db.prepare(`
+        INSERT OR IGNORE INTO idempotency_keys (key, endpoint, user_id, response_status, response_body, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(idempotencyKey, endpointKey, studentId, status, JSON.stringify(body), now);
+    } catch {
+      // Ignore concurrent insert of same key
+    }
+  };
+
   if (existing) {
-    // Cập nhật với optimistic locking qua version
+    // Kiểm tra Optimistic Locking qua version (ưu tiên expectedVersion nếu client gửi lên)
+    const targetVersion = expectedVersion !== undefined ? Number(expectedVersion) : existing.version;
+    if (Number.isNaN(targetVersion) || targetVersion !== existing.version) {
+      res.status(409).json({
+        error: `Tranh chấp đồng thời (409 Conflict): Phiên bản bài nộp hiện tại là v${existing.version}, yêu cầu gửi lên v${expectedVersion}. Vui lòng tải lại trước khi cập nhật.`,
+        currentVersion: existing.version,
+      });
+      return;
+    }
+
     const newVersion = existing.version + 1;
     const updateStmt = db.prepare(`
       UPDATE submissions
       SET file_url = ?, submitted_text = ?, submitted_at = ?, status = 'SUBMITTED', version = ?
       WHERE id = ? AND version = ?
     `);
-    const info = updateStmt.run(fileUrl || null, submittedText || '', now, newVersion, existing.id, existing.version);
+    const info = updateStmt.run(fileUrl || null, submittedText || '', now, newVersion, existing.id, targetVersion);
     if (info.changes === 0) {
       res.status(409).json({ error: 'Tranh chấp đồng thời: Phiên nộp bài đã được cập nhật từ thiết bị khác. Vui lòng thử lại.' });
       return;
     }
-    res.json({ message: 'Cập nhật bài nộp thành công', submissionId: existing.id, version: newVersion });
-  } else {
-    // Thêm mới bài nộp
-    const subId = uuidv4();
-    const insertStmt = db.prepare(`
-      INSERT INTO submissions (id, assignment_id, student_id, file_url, submitted_text, submitted_at, status, version)
-      VALUES (?, ?, ?, ?, ?, ?, 'SUBMITTED', 1)
-    `);
-    insertStmt.run(subId, assignmentId, studentId, fileUrl || null, submittedText || '', now);
 
     eventBus.publish({
       eventName: 'AssignmentSubmitted',
       occurredOn: new Date(),
-      payload: { submissionId: subId, assignmentId, studentId, submittedAt: now },
+      payload: { submissionId: existing.id, assignmentId, studentId, version: newVersion, submittedAt: now },
     });
 
-    res.status(201).json({ message: 'Nộp bài tập thành công', submissionId: subId, version: 1 });
+    const body = { message: 'Cập nhật bài nộp thành công', submissionId: existing.id, version: newVersion };
+    saveIdempotency(200, body);
+    res.json(body);
+  } else {
+    if (expectedVersion !== undefined && Number(expectedVersion) !== 0) {
+      res.status(409).json({ error: 'Tranh chấp đồng thời: Trạng thái bài nộp đã thay đổi.' });
+      return;
+    }
+
+    // Thêm mới bài nộp (bắt lỗi UNIQUE khi nhiều luồng race insert lần đầu)
+    const subId = uuidv4();
+    try {
+      const insertStmt = db.prepare(`
+        INSERT INTO submissions (id, assignment_id, student_id, file_url, submitted_text, submitted_at, status, version)
+        VALUES (?, ?, ?, ?, ?, ?, 'SUBMITTED', 1)
+      `);
+      insertStmt.run(subId, assignmentId, studentId, fileUrl || null, submittedText || '', now);
+    } catch {
+      res.status(409).json({ error: 'Tranh chấp đồng thời khi tạo bài nộp mới. Vui lòng thử lại.' });
+      return;
+    }
+
+    eventBus.publish({
+      eventName: 'AssignmentSubmitted',
+      occurredOn: new Date(),
+      payload: { submissionId: subId, assignmentId, studentId, version: 1, submittedAt: now },
+    });
+
+    const body = { message: 'Nộp bài tập thành công', submissionId: subId, version: 1 };
+    saveIdempotency(201, body);
+    res.status(201).json(body);
   }
 });
 

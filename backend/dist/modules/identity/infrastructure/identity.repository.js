@@ -30,5 +30,20 @@ class IdentityRepository {
         const stmt = this.db.prepare('SELECT COUNT(*) as cnt FROM users');
         return stmt.get().cnt;
     }
+    findAll(role) {
+        const stmt = role
+            ? this.db.prepare('SELECT id, code, name, email, role, department, created_at FROM users WHERE role = ? ORDER BY created_at ASC')
+            : this.db.prepare('SELECT id, code, name, email, role, department, created_at FROM users ORDER BY created_at ASC');
+        const rows = (role ? stmt.all(role) : stmt.all());
+        return rows.map((row) => ({
+            id: row.id,
+            code: row.code,
+            name: row.name,
+            email: row.email,
+            role: row.role,
+            department: row.department,
+            createdAt: new Date(row.created_at),
+        }));
+    }
 }
 exports.IdentityRepository = IdentityRepository;

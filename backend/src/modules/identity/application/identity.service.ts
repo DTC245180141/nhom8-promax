@@ -44,6 +44,10 @@ export class IdentityService {
     return { token, user: this.sanitize(user) };
   }
 
+  public listUsers(role?: string) {
+    return this.repo.findAll(role);
+  }
+
   private generateToken(user: User): string {
     return jwt.sign(
       {

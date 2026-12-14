@@ -37,6 +37,9 @@ class IdentityService {
         const token = this.generateToken(user);
         return { token, user: this.sanitize(user) };
     }
+    listUsers(role) {
+        return this.repo.findAll(role);
+    }
     generateToken(user) {
         return jsonwebtoken_1.default.sign({
             id: user.id,

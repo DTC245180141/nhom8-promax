@@ -164,5 +164,18 @@ export class DatabaseService {
         created_at TEXT NOT NULL
       );
     `);
+
+    // 8. Shared Concurrency / Idempotency Schema
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS idempotency_keys (
+        key TEXT NOT NULL,
+        endpoint TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        response_status INTEGER NOT NULL,
+        response_body TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (key, endpoint, user_id)
+      );
+    `);
   }
 }

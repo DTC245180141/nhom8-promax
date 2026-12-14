@@ -48,6 +48,12 @@ router.get('/', auth_middleware_1.authMiddleware, (req, res) => {
     const stmt = db.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 50');
     res.json(stmt.all(userId));
 });
+// Đánh dấu tất cả thông báo đã đọc
+router.put('/read-all', auth_middleware_1.authMiddleware, (req, res) => {
+    const userId = req.user.id;
+    db.prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ?').run(userId);
+    res.json({ message: 'Đã đánh dấu tất cả thông báo là đã đọc' });
+});
 // Đánh dấu đã đọc thông báo
 router.put('/:id/read', auth_middleware_1.authMiddleware, (req, res) => {
     const notifId = req.params.id;

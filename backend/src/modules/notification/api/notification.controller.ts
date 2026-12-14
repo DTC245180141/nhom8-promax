@@ -62,6 +62,13 @@ router.get('/', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
   res.json(stmt.all(userId));
 });
 
+// Đánh dấu tất cả thông báo đã đọc
+router.put('/read-all', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
+  const userId = req.user!.id;
+  db.prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ?').run(userId);
+  res.json({ message: 'Đã đánh dấu tất cả thông báo là đã đọc' });
+});
+
 // Đánh dấu đã đọc thông báo
 router.put('/:id/read', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
   const notifId = req.params.id;

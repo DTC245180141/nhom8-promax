@@ -4,11 +4,21 @@ export interface IDomainEvent {
   payload: any;
 }
 
+export interface EventLogEntry {
+  id: string;
+  eventName: string;
+  occurredOn: string;
+  payload: any;
+  subscribersNotified: number;
+}
+
 export type EventHandler<T extends IDomainEvent = IDomainEvent> = (event: T) => Promise<void> | void;
 
 export class InMemoryEventBus {
   private static instance: InMemoryEventBus;
   private handlers: Map<string, EventHandler[]> = new Map();
+  private eventLogs: EventLogEntry[] = [];
+  private readonly maxLogs = 50;
 
   private constructor() {}
 
@@ -27,6 +37,17 @@ export class InMemoryEventBus {
 
   public async publish<T extends IDomainEvent>(event: T): Promise<void> {
     const list = this.handlers.get(event.eventName) || [];
+    this.eventLogs.unshift({
+      id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      eventName: event.eventName,
+      occurredOn: event.occurredOn.toISOString(),
+      payload: event.payload,
+      subscribersNotified: list.length,
+    });
+    if (this.eventLogs.length > this.maxLogs) {
+      this.eventLogs.length = this.maxLogs;
+    }
+
     for (const handler of list) {
       try {
         await handler(event);
@@ -34,5 +55,9 @@ export class InMemoryEventBus {
         console.error(`[EventBus] Error handling event ${event.eventName}:`, error);
       }
     }
+  }
+
+  public getRecentEvents(): EventLogEntry[] {
+    return [...this.eventLogs];
   }
 }

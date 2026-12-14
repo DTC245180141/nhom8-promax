@@ -57,6 +57,11 @@ router.post('/posts/:id/comments', auth_middleware_1.authMiddleware, (req, res) 
         res.status(400).json({ error: 'Nội dung bình luận không được để trống' });
         return;
     }
+    const existingPost = db.prepare('SELECT id FROM forum_posts WHERE id = ?').get(postId);
+    if (!existingPost) {
+        res.status(404).json({ error: 'Không tìm thấy chủ đề thảo luận' });
+        return;
+    }
     const id = (0, uuid_1.v4)();
     const user = req.user;
     const createdAt = new Date().toISOString();

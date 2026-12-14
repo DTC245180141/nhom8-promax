@@ -10,7 +10,7 @@ const db = DatabaseService.getInstance().db;
 router.get('/', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
   const user = req.user!;
   if (user.role === 'LECTURER') {
-    const stmt = db.prepare('SELECT * FROM courses WHERE lecturer_id = ?');
+    const stmt = db.prepare('SELECT * FROM courses WHERE lecturer_id = ? ORDER BY created_at ASC');
     const courses = stmt.all(user.id);
     res.json(courses);
   } else if (user.role === 'STUDENT') {
@@ -18,14 +18,34 @@ router.get('/', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
       SELECT c.* FROM courses c
       JOIN enrollments e ON c.id = e.course_id
       WHERE e.student_id = ?
+      ORDER BY c.created_at ASC
     `);
     const courses = stmt.all(user.id);
     res.json(courses);
   } else {
     // ADMIN xem tất cả
-    const stmt = db.prepare('SELECT * FROM courses');
+    const stmt = db.prepare('SELECT * FROM courses ORDER BY created_at ASC');
     res.json(stmt.all());
   }
+});
+
+// Xem toàn bộ danh mục lớp học phần đang mở (kèm trạng thái đã ghi danh của SV)
+router.get('/catalog/all', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
+  const courses = db.prepare(`
+    SELECT c.*, u.name as lecturer_name
+    FROM courses c
+    LEFT JOIN users u ON c.lecturer_id = u.id
+    ORDER BY c.created_at ASC
+  `).all() as any[];
+
+  if (req.user!.role === 'STUDENT') {
+    const enrolledIds = new Set(
+      (db.prepare('SELECT course_id FROM enrollments WHERE student_id = ?').all(req.user!.id) as any[]).map((e) => e.course_id)
+    );
+    res.json(courses.map((c) => ({ ...c, isEnrolled: enrolledIds.has(c.id) })));
+    return;
+  }
+  res.json(courses);
 });
 
 // Giảng viên tạo lớp học phần mới
@@ -78,16 +98,64 @@ router.post('/:id/lectures', authMiddleware, requireRole('LECTURER', 'ADMIN'), (
   res.status(201).json({ id, courseId, title, content, fileUrl, createdAt });
 });
 
-// Sinh viên đăng ký / Ghi danh vào lớp học
-router.post('/:id/enroll', authMiddleware, requireRole('STUDENT'), (req: AuthenticatedRequest, res: Response) => {
+// Giảng viên xóa bài giảng
+router.delete('/:id/lectures/:lectureId', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
+  const { id: courseId, lectureId } = req.params;
+  const info = db.prepare('DELETE FROM lectures WHERE id = ? AND course_id = ?').run(lectureId, courseId);
+  if (info.changes === 0) {
+    res.status(404).json({ error: 'Không tìm thấy bài giảng để xóa' });
+    return;
+  }
+  res.json({ message: 'Đã xóa bài giảng' });
+});
+
+// Giảng viên / Admin xem danh sách sinh viên trong lớp học phần
+router.get('/:id/students', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
   const courseId = req.params.id;
-  const studentId = req.user!.id;
+  const students = db.prepare(`
+    SELECT u.id, u.code, u.name, u.email, u.department, e.enrolled_at
+    FROM enrollments e
+    JOIN users u ON e.student_id = u.id
+    WHERE e.course_id = ?
+    ORDER BY u.code ASC
+  `).all(courseId);
+  res.json(students);
+});
+
+// Sinh viên tự đăng ký hoặc Giảng viên/Admin ghi danh sinh viên vào lớp học
+router.post('/:id/enroll', authMiddleware, requireRole('STUDENT', 'LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
+  const courseId = req.params.id;
+  let targetStudentId = req.user!.id;
+
+  if (req.user!.role === 'LECTURER' || req.user!.role === 'ADMIN') {
+    const { studentId, email, code } = req.body || {};
+    if (studentId) {
+      targetStudentId = studentId;
+    } else if (email || code) {
+      const student = db.prepare("SELECT id FROM users WHERE role = 'STUDENT' AND (email = ? OR code = ?)").get(email || '', code || '') as any;
+      if (!student) {
+        res.status(404).json({ error: 'Không tìm thấy sinh viên phù hợp' });
+        return;
+      }
+      targetStudentId = student.id;
+    } else {
+      res.status(400).json({ error: 'Vui lòng chọn hoặc nhập mã/email sinh viên' });
+      return;
+    }
+  }
+
+  const course = db.prepare('SELECT id FROM courses WHERE id = ?').get(courseId);
+  if (!course) {
+    res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+    return;
+  }
+
   try {
     const stmt = db.prepare('INSERT INTO enrollments (id, course_id, student_id, enrolled_at) VALUES (?, ?, ?, ?)');
-    stmt.run(uuidv4(), courseId, studentId, new Date().toISOString());
-    res.json({ message: 'Ghi danh lớp học phần thành công' });
+    stmt.run(uuidv4(), courseId, targetStudentId, new Date().toISOString());
+    res.status(201).json({ message: 'Ghi danh lớp học phần thành công' });
   } catch (err: any) {
-    res.status(400).json({ error: 'Bạn đã đăng ký lớp học phần này rồi' });
+    res.status(409).json({ error: 'Sinh viên đã được ghi danh vào lớp học phần này rồi' });
   }
 });
 
