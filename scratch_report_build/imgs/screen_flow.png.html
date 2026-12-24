@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", "Roboto", "Arial", sans-serif;
+  background: #ffffff;
+  color: #0f172a;
+  display: inline-block;
+  padding: 20px;
+}
+.canvas {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 22px 26px 24px 26px;
+}
+.title {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f294a;
+  letter-spacing: 0.4px;
+  margin-bottom: 4px;
+}
+.subtitle {
+  text-align: center;
+  font-size: 12.5px;
+  color: #475569;
+  margin-bottom: 16px;
+}
+ .canvas { width: 1150px; }</style></head>
+<body><div class="canvas">
+    <div class="title">SƠ ĐỒ LUỒNG MÀN HÌNH (SCREEN FLOW) — GIAO DIỆN SPA U-LMS</div>
+    <div class="subtitle">Điều hướng trực quan từ màn hình Đăng nhập/Chuyển đổi vai trò demo nhanh tới các phân hệ Sinh viên, Giảng viên &amp; Quản trị viên</div>
+    <svg width="1100" height="430" viewBox="0 0 1100 430">
+      <defs>
+        <marker id="sfArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+        </marker>
+      </defs>
+      <!-- Entry -->
+      <rect x="30" y="162" width="175" height="96" rx="12" fill="#0f294a" stroke="#1d4ed8" stroke-width="2.2"/>
+      <text x="117" y="196" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">TRANG CHỦ SPA</text>
+      <text x="117" y="216" text-anchor="middle" font-size="10.8" fill="#bfdbfe">Đăng nhập / Đăng ký</text>
+      <text x="117" y="233" text-anchor="middle" font-size="10.2" fill="#93c5fd">Quên MK • Demo nhanh</text>
+
+      <!-- Role Hubs -->
+      <rect x="275" y="34" width="180" height="62" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+      <text x="365" y="61" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1e3a8a">KHÔNG GIAN SINH VIÊN</text>
+      <text x="365" y="79" text-anchor="middle" font-size="10.2" fill="#1e40af">Role: STUDENT</text>
+
+      <rect x="275" y="179" width="180" height="62" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+      <text x="365" y="206" text-anchor="middle" font-size="12.5" font-weight="800" fill="#14532d">KHÔNG GIAN GIẢNG VIÊN</text>
+      <text x="365" y="224" text-anchor="middle" font-size="10.2" fill="#166534">Role: LECTURER</text>
+
+      <rect x="275" y="324" width="180" height="62" rx="10" fill="#fee2e2" stroke="#be123c" stroke-width="2"/>
+      <text x="365" y="351" text-anchor="middle" font-size="12.5" font-weight="800" fill="#881337">KHÔNG GIAN QUẢN TRỊ</text>
+      <text x="365" y="369" text-anchor="middle" font-size="10.2" fill="#9f1239">Role: ADMIN</text>
+
+      <!-- Lines Entry -> Hubs -->
+      <line x1="205" y1="190" x2="273" y2="65" stroke="#1d4ed8" stroke-width="2" marker-end="url(#sfArr)"/>
+      <line x1="205" y1="210" x2="273" y2="210" stroke="#15803d" stroke-width="2" marker-end="url(#sfArr)"/>
+      <line x1="205" y1="230" x2="273" y2="355" stroke="#be123c" stroke-width="2" marker-end="url(#sfArr)"/>
+
+      <!-- Student Screens -->
+      <g transform="translate(520,22)">
+        <rect x="0" y="0" width="128" height="44" rx="8" fill="#fff" stroke="#1d4ed8" stroke-width="1.5"/><text x="64" y="26" text-anchor="middle" font-size="10.5" font-weight="700">Lớp &amp; Bài giảng</text>
+        <rect x="142" y="0" width="128" height="44" rx="8" fill="#fff" stroke="#1d4ed8" stroke-width="1.5"/><text x="206" y="26" text-anchor="middle" font-size="10.5" font-weight="700">Nộp bài tập (OCC)</text>
+        <rect x="284" y="0" width="128" height="44" rx="8" fill="#fffbeb" stroke="#b45309" stroke-width="1.7"/><text x="348" y="26" text-anchor="middle" font-size="10.5" font-weight="700">Thi Quiz &amp; Nháp</text>
+        <rect x="426" y="0" width="128" height="44" rx="8" fill="#fff" stroke="#1d4ed8" stroke-width="1.5"/><text x="490" y="26" text-anchor="middle" font-size="10.5" font-weight="700">Bảng điểm cá nhân</text>
+
+        <rect x="0" y="56" width="128" height="44" rx="8" fill="#fff" stroke="#0e7490" stroke-width="1.5"/><text x="64" y="82" text-anchor="middle" font-size="10.5" font-weight="700">Diễn đàn lớp</text>
+        <rect x="142" y="56" width="128" height="44" rx="8" fill="#f0fdf4" stroke="#15803d" stroke-width="1.5"/><text x="206" y="82" text-anchor="middle" font-size="10.5" font-weight="700">AI Study Plan</text>
+        <rect x="284" y="56" width="128" height="44" rx="8" fill="#fff" stroke="#6d28d9" stroke-width="1.5"/><text x="348" y="82" text-anchor="middle" font-size="10.5" font-weight="700">Tìm kiếm / Thông báo</text>
+        <rect x="426" y="56" width="128" height="44" rx="8" fill="#fff" stroke="#475569" stroke-width="1.5"/><text x="490" y="82" text-anchor="middle" font-size="10.5" font-weight="700">Hồ sơ &amp; Đổi MK</text>
+      </g>
+      <line x1="455" y1="65" x2="518" y2="65" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#sfArr)"/>
+
+      <!-- Lecturer Screens -->
+      <g transform="translate(520,165)">
+        <rect x="0" y="0" width="128" height="44" rx="8" fill="#fff" stroke="#15803d" stroke-width="1.5"/><text x="64" y="26" text-anchor="middle" font-size="10.5" font-weight="700">Quản lý lớp &amp; Ghi danh</text>
+        <rect x="142" y="0" width="128" height="44" rx="8" fill="#fff" stroke="#15803d" stroke-width="1.5"/><text x="206" y="26" text-anchor="middle" font-size="10.5" font-weight="700">Đăng bài giảng</text>
+        <rect x="284" y="0" width="128" height="44" rx="8" fill="#fff" stroke="#15803d" stroke-width="1.5"/><text x="348" y="26" text-anchor="middle" font-size="10.5" font-weight="700">Giao bài &amp; Chấm tay</text>
+        <rect x="426" y="0" width="128" height="44" rx="8" fill="#fffbeb" stroke="#b45309" stroke-width="1.7"/><text x="490" y="26" text-anchor="middle" font-size="10.5" font-weight="700">Tạo đề &amp; Lượt thi</text>
+
+        <rect x="0" y="56" width="180" height="40" rx="8" fill="#fff" stroke="#4338ca" stroke-width="1.5"/><text x="90" y="80" text-anchor="middle" font-size="10.5" font-weight="700">Bảng điểm tổng hợp lớp</text>
+        <rect x="195" y="56" width="180" height="40" rx="8" fill="#fff" stroke="#6d28d9" stroke-width="1.5"/><text x="285" y="80" text-anchor="middle" font-size="10.5" font-weight="700">Gửi thông báo Broadcast</text>
+        <rect x="390" y="56" width="164" height="40" rx="8" fill="#fff" stroke="#0e7490" stroke-width="1.5"/><text x="472" y="80" text-anchor="middle" font-size="10.5" font-weight="700">Điều phối diễn đàn</text>
+      </g>
+      <line x1="455" y1="210" x2="518" y2="210" stroke="#15803d" stroke-width="1.8" marker-end="url(#sfArr)"/>
+
+      <!-- Admin Screens -->
+      <g transform="translate(520,312)">
+        <rect x="0" y="0" width="132" height="48" rx="8" fill="#fff" stroke="#be123c" stroke-width="1.5"/><text x="66" y="28" text-anchor="middle" font-size="10.5" font-weight="700">Quản lý Users</text>
+        <rect x="145" y="0" width="132" height="48" rx="8" fill="#fff" stroke="#be123c" stroke-width="1.5"/><text x="211" y="28" text-anchor="middle" font-size="10.5" font-weight="700">Nhật ký Audit Logs</text>
+        <rect x="290" y="0" width="132" height="48" rx="8" fill="#fff" stroke="#be123c" stroke-width="1.5"/><text x="356" y="28" text-anchor="middle" font-size="10.5" font-weight="700">Sao lưu DB (Backup)</text>
+        <rect x="435" y="0" width="120" height="48" rx="8" fill="#f8fafc" stroke="#0f294a" stroke-width="1.8"/><text x="495" y="28" text-anchor="middle" font-size="10.5" font-weight="700">Kiến trúc &amp; Metrics</text>
+      </g>
+      <line x1="455" y1="355" x2="518" y2="338" stroke="#be123c" stroke-width="1.8" marker-end="url(#sfArr)"/>
+      <text x="550" y="405" text-anchor="middle" font-size="11" color="#475569">Tất cả 3 vai trò đều có thể mở tab "Kiến trúc &amp; Concurrency Demo" để kiểm chứng OCC, Idempotency &amp; Event Bus trực tiếp.</text>
+    </svg>
+    </div></body>
+</html>

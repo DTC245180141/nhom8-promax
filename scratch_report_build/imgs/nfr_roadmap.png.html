@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", "Roboto", "Arial", sans-serif;
+  background: #ffffff;
+  color: #0f172a;
+  display: inline-block;
+  padding: 20px;
+}
+.canvas {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 22px 26px 24px 26px;
+}
+.title {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f294a;
+  letter-spacing: 0.4px;
+  margin-bottom: 4px;
+}
+.subtitle {
+  text-align: center;
+  font-size: 12.5px;
+  color: #475569;
+  margin-bottom: 16px;
+}
+ .canvas { width: 1150px; }</style></head>
+<body><div class="canvas">
+    <div class="title">LỘ TRÌNH TIẾN HÓA QUY MÔ &amp; ÁNH XẠ NFRs ↔ QAS (2.000 → 30.000 SV)</div>
+    <div class="subtitle">Tăng trưởng quy mô gấp 15 lần sinh viên và 10 lần CCU mà không phải viết lại hệ thống cốt lõi</div>
+    <svg width="1100" height="390" viewBox="0 0 1100 390">
+      <!-- Scale Bars Background -->
+      <rect x="30" y="20" width="320" height="340" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+      <rect x="390" y="20" width="320" height="340" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+      <rect x="750" y="20" width="320" height="340" rx="14" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+
+      <!-- Headers -->
+      <rect x="30" y="20" width="320" height="44" rx="14" fill="#475569"/>
+      <rect x="30" y="48" width="320" height="16" fill="#475569"/>
+      <text x="190" y="48" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">PROTOTYPE HIỆN TẠI</text>
+
+      <rect x="390" y="20" width="320" height="44" rx="14" fill="#1d4ed8"/>
+      <rect x="390" y="48" width="320" height="16" fill="#1d4ed8"/>
+      <text x="550" y="48" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">GIAI ĐOẠN 1: 1 KHOA</text>
+
+      <rect x="750" y="20" width="320" height="44" rx="14" fill="#059669"/>
+      <rect x="750" y="48" width="320" height="16" fill="#059669"/>
+      <text x="910" y="48" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">GIAI ĐOẠN 2: TOÀN TRƯỜNG</text>
+
+      <!-- Numbers -->
+      <text x="190" y="102" text-anchor="middle" font-size="22" font-weight="900" fill="#334155">Demo &amp; Kiểm thử</text>
+      <text x="190" y="124" text-anchor="middle" font-size="12" fill="#475569">16/16 Jest Tests PASS • SQLite</text>
+
+      <text x="550" y="102" text-anchor="middle" font-size="24" font-weight="900" fill="#1d4ed8">2.000 SV • 500 CCU</text>
+      <text x="550" y="124" text-anchor="middle" font-size="12" fill="#1e40af">Modular Monolith • PostgreSQL + Redis</text>
+
+      <text x="910" y="102" text-anchor="middle" font-size="24" font-weight="900" fill="#059669">30.000 SV • 5.000 CCU</text>
+      <text x="910" y="124" text-anchor="middle" font-size="12" fill="#065f46">Tách Quiz Microservice • K8s HPA</text>
+
+      <!-- Metric Bars -->
+      <rect x="60" y="152" width="260" height="12" rx="6" fill="#e2e8f0"/>
+      <rect x="60" y="152" width="35" height="12" rx="6" fill="#475569"/>
+      <text x="60" y="146" font-size="10.5" font-weight="700" fill="#334155">Quy mô tải CCU</text>
+
+      <rect x="420" y="152" width="260" height="12" rx="6" fill="#dbeafe"/>
+      <rect x="420" y="152" width="90" height="12" rx="6" fill="#2563eb"/>
+      <text x="420" y="146" font-size="10.5" font-weight="700" fill="#1e40af">Tải CCU: 500 (1x)</text>
+
+      <rect x="780" y="152" width="260" height="12" rx="6" fill="#d1fae5"/>
+      <rect x="780" y="152" width="260" height="12" rx="6" fill="#059669"/>
+      <text x="780" y="146" font-size="10.5" font-weight="700" fill="#065f46">Tải CCU: 5.000 (10x)</text>
+
+      <!-- Mapping Boxes -->
+      <text x="55" y="196" font-size="11.5" font-weight="800" fill="#0f294a">Cơ chế đã kiểm chứng:</text>
+      <text x="55" y="218" font-size="11" fill="#334155">✓ 10 Bounded Contexts rõ ràng</text>
+      <text x="55" y="238" font-size="11" fill="#334155">✓ OCC (version) + Idempotency Key</text>
+      <text x="55" y="258" font-size="11" fill="#334155">✓ RBAC &amp; ẩn đáp án khi thi (NFR-05)</text>
+      <text x="55" y="278" font-size="11" fill="#334155">✓ InMemoryEventBus sync điểm</text>
+      <text x="55" y="298" font-size="11" fill="#334155">✓ Dockerfile + HEALTHCHECK 30s</text>
+      <text x="55" y="332" font-size="10.5" font-weight="700" fill="#b45309">Lưu ý: Chưa load test k6 5.000 CCU</text>
+
+      <text x="415" y="196" font-size="11.5" font-weight="800" fill="#1e3a8a">Mục tiêu NFR/QAS GĐ1:</text>
+      <text x="415" y="218" font-size="11" fill="#1e293b">• NFR-02: Uptime ≥ 99,5%, RTO &lt; 15p</text>
+      <text x="415" y="238" font-size="11" fill="#1e293b">• NFR-04: Cô lập module, sửa 0 dòng chéo</text>
+      <text x="415" y="258" font-size="11" fill="#1e293b">• NFR-05: 100% HTTPS/TLS 1.3 + OIDC</text>
+      <text x="415" y="278" font-size="11" fill="#1e293b">• Backup DB hằng ngày + WAL Archive</text>
+      <text x="415" y="298" font-size="11" fill="#1e293b">• 1–2 Containers sau Nginx Proxy</text>
+      <text x="415" y="332" font-size="10.5" font-weight="700" fill="#1d4ed8">Gắn: QAS-02, QAS-04</text>
+
+      <text x="775" y="196" font-size="11.5" font-weight="800" fill="#064e3b">Mục tiêu NFR/QAS GĐ2:</text>
+      <text x="775" y="218" font-size="11" fill="#1e293b">• NFR-01: Tách riêng Quiz &lt; 2 tuần</text>
+      <text x="775" y="238" font-size="11" fill="#1e293b">• NFR-03: P95 đọc &lt; 2s, nộp &lt; 3s</text>
+      <text x="775" y="258" font-size="11" fill="#1e293b">• Lỗi HTTP 5xx &lt; 0,1%, 0% mất bài</text>
+      <text x="775" y="278" font-size="11" fill="#1e293b">• Transactional Outbox + RabbitMQ</text>
+      <text x="775" y="298" font-size="11" fill="#1e293b">• Read Replica + Redis Cluster + HPA</text>
+      <text x="775" y="332" font-size="10.5" font-weight="700" fill="#059669">Gắn: QAS-01, QAS-02, QAS-03</text>
+
+      <!-- Progression Arrows -->
+      <polygon points="354,180 384,180 384,172 396,190 384,208 384,200 354,200" fill="#2563eb"/>
+      <polygon points="714,180 744,180 744,172 756,190 744,208 744,200 714,200" fill="#059669"/>
+    </svg>
+    </div></body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", "Roboto", "Arial", sans-serif;
+  background: #ffffff;
+  color: #0f172a;
+  display: inline-block;
+  padding: 20px;
+}
+.canvas {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 22px 26px 24px 26px;
+}
+.title {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f294a;
+  letter-spacing: 0.4px;
+  margin-bottom: 4px;
+}
+.subtitle {
+  text-align: center;
+  font-size: 12.5px;
+  color: #475569;
+  margin-bottom: 16px;
+}
+ .canvas { width: 1150px; }</style></head>
+<body><div class="canvas">
+    <div class="title">SƠ ĐỒ USE CASE TỔNG QUÁT HỆ THỐNG U-LMS (UML 2.5 — 15 USE CASES)</div>
+    <div class="subtitle">Tổng hợp 4 tác nhân (3 nội bộ + 1 nhóm hệ thống ngoài lộ trình GĐ2) và toàn bộ 15 trường hợp sử dụng ánh xạ 10 Bounded Contexts</div>
+    <svg width="1100" height="670" viewBox="0 0 1100 670">
+      <!-- System Boundary -->
+      <rect x="200" y="20" width="700" height="632" rx="16" fill="#f8fafc" stroke="#0f294a" stroke-width="2.5"/>
+      <text x="550" y="46" text-anchor="middle" font-size="14" font-weight="800" fill="#0f294a">«system» HỆ THỐNG QUẢN LÝ HỌC TẬP ĐẠI HỌC (U-LMS)</text>
+      <line x1="200" y1="54" x2="900" y2="54" stroke="#cbd5e1" stroke-width="1.2"/>
+      <line x1="115" y1="205" x2="240" y2="88" stroke="#1d4ed8" stroke-width="1.3" opacity="0.8"/><line x1="115" y1="205" x2="240" y2="162" stroke="#1d4ed8" stroke-width="1.3" opacity="0.8"/><line x1="115" y1="205" x2="240" y2="236" stroke="#1d4ed8" stroke-width="1.3" opacity="0.8"/><line x1="115" y1="205" x2="240" y2="458" stroke="#1d4ed8" stroke-width="1.3" opacity="0.8"/><line x1="115" y1="205" x2="240" y2="532" stroke="#1d4ed8" stroke-width="1.3" opacity="0.8"/><path d="M 115 215 Q 530 58 596 88" fill="none" stroke="#1d4ed8" stroke-width="1.05" stroke-dasharray="2,2" opacity="0.55"/><path d="M 115 215 Q 530 206 596 236" fill="none" stroke="#1d4ed8" stroke-width="1.05" stroke-dasharray="2,2" opacity="0.55"/><path d="M 115 215 Q 530 394 596 384" fill="none" stroke="#1d4ed8" stroke-width="1.05" stroke-dasharray="2,2" opacity="0.55"/><path d="M 115 215 Q 530 468 596 458" fill="none" stroke="#1d4ed8" stroke-width="1.05" stroke-dasharray="2,2" opacity="0.55"/><path d="M 115 215 Q 530 542 596 532" fill="none" stroke="#1d4ed8" stroke-width="1.05" stroke-dasharray="2,2" opacity="0.55"/><line x1="115" y1="455" x2="240" y2="88" stroke="#15803d" stroke-width="1.3" opacity="0.8"/><line x1="115" y1="455" x2="240" y2="162" stroke="#15803d" stroke-width="1.3" opacity="0.8"/><line x1="115" y1="455" x2="240" y2="236" stroke="#15803d" stroke-width="1.3" opacity="0.8"/><line x1="115" y1="455" x2="240" y2="310" stroke="#15803d" stroke-width="1.3" opacity="0.8"/><line x1="115" y1="455" x2="240" y2="384" stroke="#15803d" stroke-width="1.3" opacity="0.8"/><line x1="115" y1="455" x2="240" y2="532" stroke="#15803d" stroke-width="1.3" opacity="0.8"/><path d="M 115 470 Q 540 210 596 162" fill="none" stroke="#15803d" stroke-width="1.05" stroke-dasharray="2,2" opacity="0.55"/><path d="M 115 470 Q 540 358 596 310" fill="none" stroke="#15803d" stroke-width="1.05" stroke-dasharray="2,2" opacity="0.55"/><path d="M 115 470 Q 540 432 596 384" fill="none" stroke="#15803d" stroke-width="1.05" stroke-dasharray="2,2" opacity="0.55"/><path d="M 115 470 Q 540 506 596 458" fill="none" stroke="#15803d" stroke-width="1.05" stroke-dasharray="2,2" opacity="0.55"/><line x1="980" y1="220" x2="864" y2="88" stroke="#be123c" stroke-width="1.3" opacity="0.85"/><line x1="980" y1="220" x2="864" y2="162" stroke="#be123c" stroke-width="1.3" opacity="0.85"/><line x1="980" y1="220" x2="864" y2="310" stroke="#be123c" stroke-width="1.3" opacity="0.85"/><line x1="980" y1="220" x2="864" y2="458" stroke="#be123c" stroke-width="1.3" opacity="0.85"/><line x1="980" y1="220" x2="864" y2="606" stroke="#be123c" stroke-width="1.3" opacity="0.85"/><line x1="980" y1="485" x2="864" y2="88" stroke="#6d28d9" stroke-width="1.25" stroke-dasharray="5,3" opacity="0.85"/><line x1="980" y1="485" x2="864" y2="310" stroke="#6d28d9" stroke-width="1.25" stroke-dasharray="5,3" opacity="0.85"/><line x1="980" y1="485" x2="864" y2="458" stroke="#6d28d9" stroke-width="1.25" stroke-dasharray="5,3" opacity="0.85"/>
+      <ellipse cx="370" cy="88" rx="130" ry="28" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+        <text x="370" y="80" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1d4ed8">UC001</text>
+        <text x="370" y="92" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Đăng ký, Đăng nhập</text>
+        <text x="370" y="104" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Đổi/Quên mật khẩu</text><ellipse cx="370" cy="162" rx="130" ry="28" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+        <text x="370" y="154" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1d4ed8">UC002</text>
+        <text x="370" y="166" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Quản lý hồ sơ cá nhân</text>
+        <text x="370" y="178" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Xem thông tin</text><ellipse cx="370" cy="236" rx="130" ry="28" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+        <text x="370" y="228" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1d4ed8">UC003</text>
+        <text x="370" y="240" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Xem lớp học phần</text>
+        <text x="370" y="252" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Tài liệu bài giảng</text><ellipse cx="370" cy="310" rx="130" ry="28" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+        <text x="370" y="302" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1d4ed8">UC004</text>
+        <text x="370" y="314" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Quản lý lớp, ghi danh</text>
+        <text x="370" y="326" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Đăng bài giảng</text><ellipse cx="370" cy="384" rx="130" ry="28" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+        <text x="370" y="376" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1d4ed8">UC005</text>
+        <text x="370" y="388" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Giao bài tập &amp; Xem</text>
+        <text x="370" y="400" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">danh sách bài nộp</text><ellipse cx="370" cy="458" rx="130" ry="28" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+        <text x="370" y="450" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1d4ed8">UC006</text>
+        <text x="370" y="462" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Nộp / Cập nhật bài tập</text>
+        <text x="370" y="474" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">(Kiểm soát OCC)</text><ellipse cx="370" cy="532" rx="130" ry="28" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+        <text x="370" y="524" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1d4ed8">UC007</text>
+        <text x="370" y="536" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Tìm kiếm khóa học,</text>
+        <text x="370" y="548" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">bài giảng &amp; diễn đàn</text><ellipse cx="730" cy="88" rx="134" ry="28" fill="#fffbeb" stroke="#b45309" stroke-width="1.8"/>
+        <text x="730" y="80" text-anchor="middle" font-size="9.5" font-weight="800" fill="#b45309">UC008</text>
+        <text x="730" y="92" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Làm bài thi trắc nghiệm</text>
+        <text x="730" y="104" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">(Lưu nháp &amp; Nộp bài)</text><ellipse cx="730" cy="162" rx="134" ry="28" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+        <text x="730" y="154" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0f766e">UC009</text>
+        <text x="730" y="166" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Tạo đề thi &amp; Giám sát</text>
+        <text x="730" y="178" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">lượt làm bài Quiz</text><ellipse cx="730" cy="236" rx="134" ry="28" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+        <text x="730" y="228" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0f766e">UC010</text>
+        <text x="730" y="240" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Xem bảng điểm cá nhân</text>
+        <text x="730" y="252" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Lịch sử học tập</text><ellipse cx="730" cy="310" rx="134" ry="28" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+        <text x="730" y="302" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0f766e">UC011</text>
+        <text x="730" y="314" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Tổng hợp bảng điểm lớp</text>
+        <text x="730" y="326" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Chấm tay (0–10)</text><ellipse cx="730" cy="384" rx="134" ry="28" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+        <text x="730" y="376" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0f766e">UC012</text>
+        <text x="730" y="388" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Thảo luận diễn đàn lớp</text>
+        <text x="730" y="400" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">(Đăng, bình luận, xóa)</text><ellipse cx="730" cy="458" rx="134" ry="28" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+        <text x="730" y="450" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0f766e">UC013</text>
+        <text x="730" y="462" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Nhận thông báo sự kiện</text>
+        <text x="730" y="474" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Gửi Broadcast</text><ellipse cx="730" cy="532" rx="134" ry="28" fill="#f0fdf4" stroke="#15803d" stroke-width="1.8"/>
+        <text x="730" y="524" text-anchor="middle" font-size="9.5" font-weight="800" fill="#15803d">UC014</text>
+        <text x="730" y="536" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Gợi ý kế hoạch ôn tập</text>
+        <text x="730" y="548" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">(AI Study Advisor)</text><ellipse cx="730" cy="606" rx="134" ry="28" fill="#fff1f2" stroke="#be123c" stroke-width="1.8"/>
+        <text x="730" y="598" text-anchor="middle" font-size="9.5" font-weight="800" fill="#be123c">UC015</text>
+        <text x="730" y="610" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Quản trị Users, Audit</text>
+        <text x="730" y="622" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">Logs &amp; Sao lưu CSDL</text>
+      
+    <g>
+      <circle cx="85" cy="175" r="11" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="85" y1="186" x2="85" y2="208" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="71" y1="194" x2="99" y2="194" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="85" y1="208" x2="73" y2="223" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="85" y1="208" x2="97" y2="223" stroke="#1d4ed8" stroke-width="2.2"/>
+      <text x="85" y="230" text-anchor="middle" font-size="12" font-weight="700" fill="#0f294a">Sinh viên</text>
+      <text x="85" y="242" text-anchor="middle" font-size="10.5" fill="#475569">(STUDENT)</text>
+    </g>
+      
+    <g>
+      <circle cx="85" cy="425" r="11" fill="#eff6ff" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="85" y1="436" x2="85" y2="458" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="71" y1="444" x2="99" y2="444" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="85" y1="458" x2="73" y2="473" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="85" y1="458" x2="97" y2="473" stroke="#15803d" stroke-width="2.2"/>
+      <text x="85" y="480" text-anchor="middle" font-size="12" font-weight="700" fill="#0f294a">Giảng viên</text>
+      <text x="85" y="492" text-anchor="middle" font-size="10.5" fill="#475569">(LECTURER)</text>
+    </g>
+      
+    <g>
+      <circle cx="1015" cy="185" r="11" fill="#eff6ff" stroke="#be123c" stroke-width="2.2"/>
+      <line x1="1015" y1="196" x2="1015" y2="218" stroke="#be123c" stroke-width="2.2"/>
+      <line x1="1001" y1="204" x2="1029" y2="204" stroke="#be123c" stroke-width="2.2"/>
+      <line x1="1015" y1="218" x2="1003" y2="233" stroke="#be123c" stroke-width="2.2"/>
+      <line x1="1015" y1="218" x2="1027" y2="233" stroke="#be123c" stroke-width="2.2"/>
+      <text x="1015" y="240" text-anchor="middle" font-size="12" font-weight="700" fill="#0f294a">Quản trị viên</text>
+      <text x="1015" y="252" text-anchor="middle" font-size="10.5" fill="#475569">(ADMIN)</text>
+    </g>
+      
+    <g>
+      <circle cx="1015" cy="455" r="11" fill="#eff6ff" stroke="#6d28d9" stroke-width="2.2"/>
+      <line x1="1015" y1="466" x2="1015" y2="488" stroke="#6d28d9" stroke-width="2.2"/>
+      <line x1="1001" y1="474" x2="1029" y2="474" stroke="#6d28d9" stroke-width="2.2"/>
+      <line x1="1015" y1="488" x2="1003" y2="503" stroke="#6d28d9" stroke-width="2.2"/>
+      <line x1="1015" y1="488" x2="1027" y2="503" stroke="#6d28d9" stroke-width="2.2"/>
+      <text x="1015" y="510" text-anchor="middle" font-size="12" font-weight="700" fill="#0f294a">Hệ thống ngoài</text>
+      <text x="1015" y="522" text-anchor="middle" font-size="10.5" fill="#475569">(SSO / SIS / SMTP)</text>
+    </g>
+    </svg>
+    <div style="text-align:center;font-size:11px;color:#475569;margin-top:6px;">
+      <b>Ghi chú:</b> Nét đứt màu tím biểu diễn tích hợp mục tiêu GĐ1–GĐ2 (OAuth2/OIDC, SIS, SMTP); các Use Case UC001–UC015 đều đã có API thực nghiệm trong Prototype.
+    </div>
+    </div></body>
+</html>

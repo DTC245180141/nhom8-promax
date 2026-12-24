@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", "Roboto", "Arial", sans-serif;
+  background: #ffffff;
+  color: #0f172a;
+  display: inline-block;
+  padding: 20px;
+}
+.canvas {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 22px 26px 24px 26px;
+}
+.title {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f294a;
+  letter-spacing: 0.4px;
+  margin-bottom: 4px;
+}
+.subtitle {
+  text-align: center;
+  font-size: 12.5px;
+  color: #475569;
+  margin-bottom: 16px;
+}
+ .canvas { width: 1180px; }</style></head>
+<body><div class="canvas">
+    <div class="title">SƠ ĐỒ PHÂN CẤP CHỨC NĂNG HỆ THỐNG U-LMS (FHD — 10 PHÂN HỆ)</div>
+    <div class="subtitle">Cấu trúc 3 cấp: Hệ thống U-LMS → 10 Phân hệ nghiệp vụ (7 cốt lõi + 3 mở rộng) → 40 chức năng chi tiết khớp mã nguồn</div>
+    <div style="display:flex;justify-content:center;margin-bottom:10px;">
+      <div style="background:#0f294a;color:#fff;padding:10px 44px;border-radius:10px;font-size:15px;font-weight:800;border:2px solid #1d4ed8;">
+        HỆ THỐNG QUẢN LÝ HỌC TẬP ĐẠI HỌC (U-LMS)
+      </div>
+    </div>
+    <div style="height:14px;border-left:2.5px solid #64748b;margin:0 auto;width:0;"></div>
+    <div style="border-top:2.5px solid #64748b;margin:0 100px 10px 100px;height:10px;"></div>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px;">
+        <div style="border:1.8px solid #1d4ed8;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <div style="background:#1d4ed8;color:#fff;padding:6px 8px;text-align:center;">
+            <div style="font-size:10px;opacity:.9;font-weight:700;">1. identity</div>
+            <div style="font-size:11.6px;font-weight:800;">Xác thực & Tài khoản</div>
+          </div>
+          <ul style="list-style:none;padding:7px 9px;"><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Đăng ký / Đăng nhập JWT</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Quên & đặt lại mật khẩu</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Cập nhật hồ sơ & MK</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• RBAC & Quản lý Users</li></ul>
+        </div>
+        <div style="border:1.8px solid #0369a1;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <div style="background:#0369a1;color:#fff;padding:6px 8px;text-align:center;">
+            <div style="font-size:10px;opacity:.9;font-weight:700;">2. course</div>
+            <div style="font-size:11.6px;font-weight:800;">Lớp học & Bài giảng</div>
+          </div>
+          <ul style="list-style:none;padding:7px 9px;"><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Danh mục & CRUD lớp</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Ghi danh sinh viên</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Đăng/xóa bài giảng</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Kiểm tra quyền ghi danh</li></ul>
+        </div>
+        <div style="border:1.8px solid #0f766e;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <div style="background:#0f766e;color:#fff;padding:6px 8px;text-align:center;">
+            <div style="font-size:10px;opacity:.9;font-weight:700;">3. assignment</div>
+            <div style="font-size:11.6px;font-weight:800;">Quản lý Bài tập</div>
+          </div>
+          <ul style="list-style:none;padding:7px 9px;"><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Tạo bài tập & deadline</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Nộp/sửa bài (OCC)</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Idempotency chống lặp</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Xem danh sách bài nộp</li></ul>
+        </div>
+        <div style="border:1.8px solid #b45309;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <div style="background:#b45309;color:#fff;padding:6px 8px;text-align:center;">
+            <div style="font-size:10px;opacity:.9;font-weight:700;">4. quiz ★</div>
+            <div style="font-size:11.6px;font-weight:800;">Kiểm tra trắc nghiệm</div>
+          </div>
+          <ul style="list-style:none;padding:7px 9px;"><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Tạo đề & câu hỏi</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Lấy đề (ẩn đáp án)</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Lưu nháp PUT /draft</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Nộp bài & tự chấm</li></ul>
+        </div>
+        <div style="border:1.8px solid #4338ca;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <div style="background:#4338ca;color:#fff;padding:6px 8px;text-align:center;">
+            <div style="font-size:10px;opacity:.9;font-weight:700;">5. grading</div>
+            <div style="font-size:11.6px;font-weight:800;">Quản lý Điểm số</div>
+          </div>
+          <ul style="list-style:none;padding:7px 9px;"><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Sync điểm từ Quiz</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Chấm tay validate 0–10</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Bảng điểm cá nhân SV</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Bảng điểm tổng hợp lớp</li></ul>
+        </div></div>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;">
+        <div style="border:1.8px solid #0e7490;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <div style="background:#0e7490;color:#fff;padding:6px 8px;text-align:center;">
+            <div style="font-size:10px;opacity:.9;font-weight:700;">6. forum</div>
+            <div style="font-size:11.6px;font-weight:800;">Diễn đàn thảo luận</div>
+          </div>
+          <ul style="list-style:none;padding:7px 9px;"><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Tạo chủ đề theo lớp</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Bình luận hỏi đáp</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Xem chi tiết & đếm BL</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Xóa bài đúng quyền</li></ul>
+        </div>
+        <div style="border:1.8px solid #6d28d9;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <div style="background:#6d28d9;color:#fff;padding:6px 8px;text-align:center;">
+            <div style="font-size:10px;opacity:.9;font-weight:700;">7. notification</div>
+            <div style="font-size:11.6px;font-weight:800;">Thông báo sự kiện</div>
+          </div>
+          <ul style="list-style:none;padding:7px 9px;"><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Tự tạo khi có Event</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Xem & đánh dấu đã đọc</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Đánh dấu đọc tất cả</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Broadcast GV/Admin</li></ul>
+        </div>
+        <div style="border:1.8px solid #be123c;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <div style="background:#be123c;color:#fff;padding:6px 8px;text-align:center;">
+            <div style="font-size:10px;opacity:.9;font-weight:700;">8. admin</div>
+            <div style="font-size:11.6px;font-weight:800;">Quản trị & Kiểm toán</div>
+          </div>
+          <ul style="list-style:none;padding:7px 9px;"><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Nhật ký audit_logs</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Thống kê hệ thống</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Sao lưu CSDL backup</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Giám sát /health</li></ul>
+        </div>
+        <div style="border:1.8px solid #15803d;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <div style="background:#15803d;color:#fff;padding:6px 8px;text-align:center;">
+            <div style="font-size:10px;opacity:.9;font-weight:700;">9. ai</div>
+            <div style="font-size:11.6px;font-weight:800;">Study Advisor (Mở rộng)</div>
+          </div>
+          <ul style="list-style:none;padding:7px 9px;"><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Phân tích điểm trung bình</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Cảnh báo môn dưới 5đ</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Nhắc deadline sắp tới</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Rule-based bảo mật PII</li></ul>
+        </div>
+        <div style="border:1.8px solid #475569;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <div style="background:#475569;color:#fff;padding:6px 8px;text-align:center;">
+            <div style="font-size:10px;opacity:.9;font-weight:700;">10. search</div>
+            <div style="font-size:11.6px;font-weight:800;">Tìm kiếm (Mở rộng)</div>
+          </div>
+          <ul style="list-style:none;padding:7px 9px;"><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Tìm khóa học</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Tìm bài giảng</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Tìm chủ đề diễn đàn</li><li style="padding:3px 0;font-size:10.5px;color:#334155;">• Lọc theo quyền truy cập</li></ul>
+        </div></div>
+    </div></body>
+</html>

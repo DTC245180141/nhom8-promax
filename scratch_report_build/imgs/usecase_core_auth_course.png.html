@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", "Roboto", "Arial", sans-serif;
+  background: #ffffff;
+  color: #0f172a;
+  display: inline-block;
+  padding: 20px;
+}
+.canvas {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 22px 26px 24px 26px;
+}
+.title {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f294a;
+  letter-spacing: 0.4px;
+  margin-bottom: 4px;
+}
+.subtitle {
+  text-align: center;
+  font-size: 12.5px;
+  color: #475569;
+  margin-bottom: 16px;
+}
+ .canvas { width: 1150px; }</style></head>
+<body><div class="canvas">
+    <div class="title">SƠ ĐỒ USE CASE CHI TIẾT — NHÓM ĐỊNH DANH, KHÓA HỌC &amp; BÀI TẬP (UC001–UC007)</div>
+    <div class="subtitle">Thể hiện rõ các quan hệ &lt;&lt;include&gt;&gt; (xác thực JWT/RBAC, kiểm tra ghi danh, kiểm soát OCC) và &lt;&lt;extend&gt;&gt; (quên mật khẩu, replay Idempotency)</div>
+    <svg width="1100" height="490" viewBox="0 0 1100 490">
+      <defs>
+        <marker id="openArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+          <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#475569" stroke-width="1.6"/>
+        </marker>
+      </defs>
+      <rect x="200" y="18" width="700" height="452" rx="14" fill="#f8fafc" stroke="#1e3a8a" stroke-width="2.2"/>
+      <text x="550" y="42" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">Phân hệ: Identity • Course • Assignment • Search</text>
+
+      <!-- Associations -->
+      <line x1="115" y1="125" x2="250" y2="95" stroke="#1d4ed8" stroke-width="1.5"/>
+      <line x1="115" y1="135" x2="250" y2="178" stroke="#1d4ed8" stroke-width="1.5"/>
+      <line x1="115" y1="145" x2="250" y2="262" stroke="#1d4ed8" stroke-width="1.5"/>
+      <line x1="115" y1="155" x2="250" y2="345" stroke="#1d4ed8" stroke-width="1.5"/>
+      <line x1="115" y1="165" x2="250" y2="420" stroke="#1d4ed8" stroke-width="1.5"/>
+
+      <line x1="980" y1="175" x2="845" y2="95" stroke="#15803d" stroke-width="1.5"/>
+      <line x1="980" y1="185" x2="845" y2="262" stroke="#15803d" stroke-width="1.5"/>
+      <line x1="980" y1="195" x2="845" y2="345" stroke="#15803d" stroke-width="1.5"/>
+
+      <!-- Main UCs -->
+      <ellipse cx="365" cy="95" rx="115" ry="29" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+        <text x="365" y="87" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2563eb">UC001</text>
+        <text x="365" y="99" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Đăng ký / Đăng nhập</text>
+        <text x="365" y="111" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">JWT &amp; Đặt lại MK</text>
+      <ellipse cx="365" cy="178" rx="115" ry="28" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+        <text x="365" y="170" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2563eb">UC002</text>
+        <text x="365" y="182" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Cập nhật hồ sơ</text>
+        <text x="365" y="194" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Đổi mật khẩu</text>
+      <ellipse cx="365" cy="262" rx="115" ry="28" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+        <text x="365" y="254" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2563eb">UC003</text>
+        <text x="365" y="266" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Xem lớp học phần</text>
+        <text x="365" y="278" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Bài giảng</text>
+      <ellipse cx="365" cy="345" rx="115" ry="29" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+        <text x="365" y="337" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2563eb">UC006</text>
+        <text x="365" y="349" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Nộp / Cập nhật bài tập</text>
+        <text x="365" y="361" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">(X-Idempotency-Key)</text>
+      <ellipse cx="365" cy="420" rx="115" ry="26" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+        <text x="365" y="417" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2563eb">UC007</text>
+        <text x="365" y="430" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Tìm kiếm toàn hệ thống</text>
+
+      <!-- Included / Extended UCs -->
+      <ellipse cx="725" cy="95" rx="120" ry="28" fill="#f0fdf4" stroke="#15803d" stroke-width="1.8"/>
+        <text x="725" y="87" text-anchor="middle" font-size="9.5" font-weight="800" fill="#15803d">INC-01</text>
+        <text x="725" y="99" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Xác thực JWT</text>
+        <text x="725" y="111" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Kiểm tra RBAC</text>
+      <ellipse cx="725" cy="178" rx="120" ry="28" fill="#fef3c7" stroke="#b45309" stroke-width="1.8"/>
+        <text x="725" y="170" text-anchor="middle" font-size="9.5" font-weight="800" fill="#b45309">EXT-01</text>
+        <text x="725" y="182" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Quên MK &amp; Token</text>
+        <text x="725" y="194" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">khôi phục (1 lần)</text>
+      <ellipse cx="725" cy="262" rx="120" ry="28" fill="#eff6ff" stroke="#0369a1" stroke-width="1.8"/>
+        <text x="725" y="254" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0369a1">UC004</text>
+        <text x="725" y="266" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Quản lý lớp, ghi danh</text>
+        <text x="725" y="278" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Đăng bài giảng</text>
+      <ellipse cx="725" cy="345" rx="120" ry="29" fill="#eff6ff" stroke="#0369a1" stroke-width="1.8"/>
+        <text x="725" y="337" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0369a1">UC005</text>
+        <text x="725" y="349" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Giao bài tập &amp; Xem</text>
+        <text x="725" y="361" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">danh sách bài nộp</text>
+      <ellipse cx="725" cy="420" rx="120" ry="27" fill="#f0fdf4" stroke="#15803d" stroke-width="1.8"/>
+        <text x="725" y="412" text-anchor="middle" font-size="9.5" font-weight="800" fill="#15803d">INC-02</text>
+        <text x="725" y="424" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Kiểm tra ghi danh</text>
+        <text x="725" y="436" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Optimistic Lock</text>
+
+      <!-- Include / Extend Arrows -->
+      <line x1="480" y1="95" x2="603" y2="95" stroke="#475569" stroke-width="1.3" stroke-dasharray="5,3" marker-end="url(#openArr)"/>
+      <text x="542" y="88" text-anchor="middle" font-size="9.5" font-weight="700" fill="#15803d">&lt;&lt;include&gt;&gt;</text>
+
+      <line x1="605" y1="168" x2="480" y2="108" stroke="#b45309" stroke-width="1.3" stroke-dasharray="5,3" marker-end="url(#openArr)"/>
+      <text x="556" y="132" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b45309">&lt;&lt;extend&gt;&gt;</text>
+
+      <line x1="480" y1="262" x2="603" y2="412" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#openArr)"/>
+      <text x="524" y="318" font-size="9.3" font-weight="700" fill="#15803d">&lt;&lt;include&gt;&gt;</text>
+
+      <line x1="480" y1="358" x2="603" y2="418" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#openArr)"/>
+      <text x="548" y="384" font-size="9.3" font-weight="700" fill="#15803d">&lt;&lt;include&gt;&gt;</text>
+
+      <line x1="480" y1="420" x2="603" y2="95" stroke="#475569" stroke-width="1.0" stroke-dasharray="4,4" marker-end="url(#openArr)"/>
+
+      
+    <g>
+      <circle cx="85" cy="118" r="11" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="85" y1="129" x2="85" y2="151" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="71" y1="137" x2="99" y2="137" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="85" y1="151" x2="73" y2="166" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="85" y1="151" x2="97" y2="166" stroke="#1d4ed8" stroke-width="2.2"/>
+      <text x="85" y="173" text-anchor="middle" font-size="12" font-weight="700" fill="#0f294a">Sinh viên</text>
+      <text x="85" y="185" text-anchor="middle" font-size="10.5" fill="#475569">(STUDENT)</text>
+    </g>
+      
+    <g>
+      <circle cx="1015" cy="160" r="11" fill="#eff6ff" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="1015" y1="171" x2="1015" y2="193" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="1001" y1="179" x2="1029" y2="179" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="1015" y1="193" x2="1003" y2="208" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="1015" y1="193" x2="1027" y2="208" stroke="#15803d" stroke-width="2.2"/>
+      <text x="1015" y="215" text-anchor="middle" font-size="12" font-weight="700" fill="#0f294a">Giảng viên</text>
+      <text x="1015" y="227" text-anchor="middle" font-size="10.5" fill="#475569">(LECTURER)</text>
+    </g>
+    </svg>
+    </div></body>
+</html>

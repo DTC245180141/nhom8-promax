@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", "Roboto", "Arial", sans-serif;
+  background: #ffffff;
+  color: #0f172a;
+  display: inline-block;
+  padding: 20px;
+}
+.canvas {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 22px 26px 24px 26px;
+}
+.title {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f294a;
+  letter-spacing: 0.4px;
+  margin-bottom: 4px;
+}
+.subtitle {
+  text-align: center;
+  font-size: 12.5px;
+  color: #475569;
+  margin-bottom: 16px;
+}
+ .canvas { width: 1150px; }</style></head>
+<body><div class="canvas">
+    <div class="title">SƠ ĐỒ USE CASE CHI TIẾT — NHÓM THI CỬ, ĐIỂM, DIỄN ĐÀN, QUẢN TRỊ &amp; AI (UC008–UC015)</div>
+    <div class="subtitle">Làm nổi bật phân hệ Quiz (mục tiêu tách Microservice GĐ2), đồng bộ Event Bus sang Grading &amp; Notification và AI rule-based</div>
+    <svg width="1100" height="500" viewBox="0 0 1100 500">
+      <defs>
+        <marker id="openArr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+          <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#475569" stroke-width="1.6"/>
+        </marker>
+      </defs>
+      <rect x="200" y="18" width="700" height="462" rx="14" fill="#f8fafc" stroke="#0f766e" stroke-width="2.2"/>
+      <text x="550" y="42" text-anchor="middle" font-size="13" font-weight="800" fill="#0f766e">Phân hệ: Quiz ★ • Grading • Forum • Notification • Admin • AI</text>
+
+      <!-- Associations -->
+      <line x1="115" y1="125" x2="250" y2="95" stroke="#1d4ed8" stroke-width="1.5"/>
+      <line x1="115" y1="140" x2="250" y2="180" stroke="#1d4ed8" stroke-width="1.5"/>
+      <line x1="115" y1="150" x2="250" y2="262" stroke="#1d4ed8" stroke-width="1.5"/>
+      <line x1="115" y1="160" x2="250" y2="345" stroke="#1d4ed8" stroke-width="1.5"/>
+      <line x1="115" y1="170" x2="250" y2="425" stroke="#1d4ed8" stroke-width="1.5"/>
+
+      <line x1="980" y1="145" x2="848" y2="95" stroke="#15803d" stroke-width="1.5"/>
+      <line x1="980" y1="155" x2="848" y2="180" stroke="#15803d" stroke-width="1.5"/>
+      <line x1="980" y1="165" x2="848" y2="262" stroke="#15803d" stroke-width="1.5"/>
+      <line x1="980" y1="365" x2="848" y2="345" stroke="#be123c" stroke-width="1.5"/>
+      <line x1="980" y1="378" x2="848" y2="425" stroke="#be123c" stroke-width="1.5"/>
+
+      <!-- Left UCs -->
+      <ellipse cx="368" cy="95" rx="118" ry="29" fill="#fffbeb" stroke="#b45309" stroke-width="1.8"/>
+        <text x="368" y="87" text-anchor="middle" font-size="9.5" font-weight="800" fill="#b45309">UC008</text>
+        <text x="368" y="99" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Làm &amp; Nộp bài thi</text>
+        <text x="368" y="111" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">(Ẩn đáp án, tự chấm)</text>
+      <ellipse cx="368" cy="180" rx="118" ry="28" fill="#eff6ff" stroke="#4338ca" stroke-width="1.8"/>
+        <text x="368" y="172" text-anchor="middle" font-size="9.5" font-weight="800" fill="#4338ca">UC010</text>
+        <text x="368" y="184" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Xem bảng điểm cá nhân</text>
+        <text x="368" y="196" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Kết quả bài thi</text>
+      <ellipse cx="368" cy="262" rx="118" ry="28" fill="#ecfeff" stroke="#0e7490" stroke-width="1.8"/>
+        <text x="368" y="254" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0e7490">UC012</text>
+        <text x="368" y="266" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Thảo luận diễn đàn</text>
+        <text x="368" y="278" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">(Đăng, bình luận, xóa)</text>
+      <ellipse cx="368" cy="345" rx="118" ry="28" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.8"/>
+        <text x="368" y="337" text-anchor="middle" font-size="9.5" font-weight="800" fill="#6d28d9">UC013</text>
+        <text x="368" y="349" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Xem thông báo &amp;</text>
+        <text x="368" y="361" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">Đánh dấu đã đọc</text>
+      <ellipse cx="368" cy="425" rx="118" ry="28" fill="#f0fdf4" stroke="#15803d" stroke-width="1.8"/>
+        <text x="368" y="417" text-anchor="middle" font-size="9.5" font-weight="800" fill="#15803d">UC014</text>
+        <text x="368" y="429" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">AI Study Advisor</text>
+        <text x="368" y="441" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">(Kế hoạch ôn tập)</text>
+
+      <!-- Right UCs -->
+      <ellipse cx="728" cy="95" rx="120" ry="28" fill="#fffbeb" stroke="#b45309" stroke-width="1.8"/>
+        <text x="728" y="87" text-anchor="middle" font-size="9.5" font-weight="800" fill="#b45309">UC009</text>
+        <text x="728" y="99" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Tạo đề thi &amp; Xem</text>
+        <text x="728" y="111" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">lượt làm bài lớp</text>
+      <ellipse cx="728" cy="180" rx="120" ry="28" fill="#eff6ff" stroke="#4338ca" stroke-width="1.8"/>
+        <text x="728" y="172" text-anchor="middle" font-size="9.5" font-weight="800" fill="#4338ca">UC011</text>
+        <text x="728" y="184" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Chấm điểm tay (0–10)</text>
+        <text x="728" y="196" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">&amp; Bảng điểm lớp</text>
+      <ellipse cx="728" cy="262" rx="120" ry="28" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.8"/>
+        <text x="728" y="254" text-anchor="middle" font-size="9.5" font-weight="800" fill="#6d28d9">EXT-02</text>
+        <text x="728" y="266" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Gửi thông báo hàng loạt</text>
+        <text x="728" y="278" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">(Broadcast)</text>
+      <ellipse cx="728" cy="345" rx="120" ry="29" fill="#f0fdf4" stroke="#059669" stroke-width="1.8"/>
+        <text x="728" y="337" text-anchor="middle" font-size="9.5" font-weight="800" fill="#059669">INC-03</text>
+        <text x="728" y="349" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Phát QuizSubmitted</text>
+        <text x="728" y="361" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">→ Sync điểm &amp; TB</text>
+      <ellipse cx="728" cy="425" rx="120" ry="28" fill="#fff1f2" stroke="#be123c" stroke-width="1.8"/>
+        <text x="728" y="417" text-anchor="middle" font-size="9.5" font-weight="800" fill="#be123c">UC015</text>
+        <text x="728" y="429" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Quản trị Users, Audit</text>
+        <text x="728" y="441" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f172a">Logs &amp; Backup DB</text>
+
+      <!-- Relationships -->
+      <line x1="486" y1="108" x2="606" y2="336" stroke="#059669" stroke-width="1.4" stroke-dasharray="5,3" marker-end="url(#openArr2)"/>
+      <text x="556" y="218" text-anchor="middle" font-size="9.5" font-weight="700" fill="#059669">&lt;&lt;include&gt;&gt;</text>
+
+      <line x1="486" y1="345" x2="606" y2="270" stroke="#6d28d9" stroke-width="1.3" stroke-dasharray="5,3" marker-end="url(#openArr2)"/>
+      <text x="546" y="298" text-anchor="middle" font-size="9.3" font-weight="700" fill="#6d28d9">&lt;&lt;extend&gt;&gt;</text>
+
+      
+    <g>
+      <circle cx="85" cy="125" r="11" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="85" y1="136" x2="85" y2="158" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="71" y1="144" x2="99" y2="144" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="85" y1="158" x2="73" y2="173" stroke="#1d4ed8" stroke-width="2.2"/>
+      <line x1="85" y1="158" x2="97" y2="173" stroke="#1d4ed8" stroke-width="2.2"/>
+      <text x="85" y="180" text-anchor="middle" font-size="12" font-weight="700" fill="#0f294a">Sinh viên</text>
+      <text x="85" y="192" text-anchor="middle" font-size="10.5" fill="#475569">(STUDENT)</text>
+    </g>
+      
+    <g>
+      <circle cx="1015" cy="130" r="11" fill="#eff6ff" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="1015" y1="141" x2="1015" y2="163" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="1001" y1="149" x2="1029" y2="149" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="1015" y1="163" x2="1003" y2="178" stroke="#15803d" stroke-width="2.2"/>
+      <line x1="1015" y1="163" x2="1027" y2="178" stroke="#15803d" stroke-width="2.2"/>
+      <text x="1015" y="185" text-anchor="middle" font-size="12" font-weight="700" fill="#0f294a">Giảng viên</text>
+      <text x="1015" y="197" text-anchor="middle" font-size="10.5" fill="#475569">(LECTURER)</text>
+    </g>
+      
+    <g>
+      <circle cx="1015" cy="340" r="11" fill="#eff6ff" stroke="#be123c" stroke-width="2.2"/>
+      <line x1="1015" y1="351" x2="1015" y2="373" stroke="#be123c" stroke-width="2.2"/>
+      <line x1="1001" y1="359" x2="1029" y2="359" stroke="#be123c" stroke-width="2.2"/>
+      <line x1="1015" y1="373" x2="1003" y2="388" stroke="#be123c" stroke-width="2.2"/>
+      <line x1="1015" y1="373" x2="1027" y2="388" stroke="#be123c" stroke-width="2.2"/>
+      <text x="1015" y="395" text-anchor="middle" font-size="12" font-weight="700" fill="#0f294a">Quản trị viên</text>
+      <text x="1015" y="407" text-anchor="middle" font-size="10.5" fill="#475569">(ADMIN)</text>
+    </g>
+    </svg>
+    </div></body>
+</html>
