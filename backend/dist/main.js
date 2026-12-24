@@ -19,6 +19,9 @@ const notification_controller_1 = require("./modules/notification/api/notificati
 const seed_1 = require("./shared/database/seed");
 const event_bus_1 = require("./shared/events/event-bus");
 const auth_middleware_1 = require("./shared/middleware/auth.middleware");
+const ai_controller_1 = require("./modules/ai/api/ai.controller");
+const search_controller_1 = require("./modules/search/api/search.controller");
+const admin_controller_1 = require("./modules/admin/api/admin.controller");
 function createApp() {
     const app = (0, express_1.default)();
     app.use((0, cors_1.default)());
@@ -74,6 +77,9 @@ function createApp() {
     app.use('/api/grades', grading_controller_1.gradingRouter);
     app.use('/api/forum', forum_controller_1.forumRouter);
     app.use('/api/notifications', notification_controller_1.notificationRouter);
+    app.use('/api/ai', ai_controller_1.aiRouter);
+    app.use('/api/search', search_controller_1.searchRouter);
+    app.use('/api/admin', admin_controller_1.adminRouter);
     // Serve Web Frontend SPA tại /
     const frontendDir = path_1.default.resolve(__dirname, '../../frontend/www');
     if (fs_1.default.existsSync(frontendDir)) {

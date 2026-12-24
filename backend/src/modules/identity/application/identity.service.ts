@@ -48,7 +48,7 @@ export class IdentityService {
     return this.repo.findAll(role);
   }
 
-  private generateToken(user: User): string {
+  public generateToken(user: User): string {
     return jwt.sign(
       {
         id: user.id,
@@ -63,7 +63,7 @@ export class IdentityService {
     );
   }
 
-  private sanitize(user: User) {
+  public sanitize(user: User) {
     return {
       id: user.id,
       code: user.code,
@@ -71,6 +71,7 @@ export class IdentityService {
       email: user.email,
       role: user.role,
       department: user.department,
+      avatarUrl: user.avatarUrl || null,
     };
   }
 }

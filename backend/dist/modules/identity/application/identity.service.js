@@ -58,6 +58,7 @@ class IdentityService {
             email: user.email,
             role: user.role,
             department: user.department,
+            avatarUrl: user.avatarUrl || null,
         };
     }
 }

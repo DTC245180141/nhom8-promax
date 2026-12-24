@@ -13,6 +13,9 @@ import { notificationRouter } from './modules/notification/api/notification.cont
 import { seedDatabase } from './shared/database/seed';
 import { InMemoryEventBus } from './shared/events/event-bus';
 import { authMiddleware } from './shared/middleware/auth.middleware';
+import { aiRouter } from './modules/ai/api/ai.controller';
+import { searchRouter } from './modules/search/api/search.controller';
+import { adminRouter } from './modules/admin/api/admin.controller';
 
 export function createApp() {
   const app = express();
@@ -73,6 +76,9 @@ export function createApp() {
   app.use('/api/grades', gradingRouter);
   app.use('/api/forum', forumRouter);
   app.use('/api/notifications', notificationRouter);
+  app.use('/api/ai', aiRouter);
+  app.use('/api/search', searchRouter);
+  app.use('/api/admin', adminRouter);
 
   // Serve Web Frontend SPA tại /
   const frontendDir = path.resolve(__dirname, '../../frontend/www');

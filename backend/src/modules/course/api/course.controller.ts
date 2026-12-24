@@ -65,6 +65,59 @@ router.post('/', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: Authent
   res.status(201).json({ id, code, title, lecturerId, semester, createdAt });
 });
 
+router.patch('/:id', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
+  const courseId = String(req.params.id);
+  const course = db.prepare('SELECT * FROM courses WHERE id = ?').get(courseId) as any;
+  if (!course) {
+    res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+    return;
+  }
+  if (req.user!.role === 'LECTURER' && course.lecturer_id !== req.user!.id) {
+    res.status(403).json({ error: 'Bạn không phụ trách lớp học phần này' });
+    return;
+  }
+  const { code, title, semester } = req.body;
+  if (!code || !title || !semester) {
+    res.status(400).json({ error: 'Mã môn, tên môn và học kỳ là bắt buộc' });
+    return;
+  }
+  db.prepare('UPDATE courses SET code = ?, title = ?, semester = ? WHERE id = ?').run(code, title, semester, courseId);
+  res.json({ ...course, code, title, semester });
+});
+
+router.delete('/:id', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
+  const courseId = String(req.params.id);
+  const course = db.prepare('SELECT * FROM courses WHERE id = ?').get(courseId) as any;
+  if (!course) {
+    res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+    return;
+  }
+  if (req.user!.role === 'LECTURER' && course.lecturer_id !== req.user!.id) {
+    res.status(403).json({ error: 'Bạn không phụ trách lớp học phần này' });
+    return;
+  }
+  db.exec('BEGIN');
+  try {
+    for (const sql of [
+      'DELETE FROM submissions WHERE assignment_id IN (SELECT id FROM assignments WHERE course_id = ?)',
+      'DELETE FROM assignments WHERE course_id = ?',
+      'DELETE FROM questions WHERE quiz_id IN (SELECT id FROM quizzes WHERE course_id = ?)',
+      'DELETE FROM quiz_attempts WHERE quiz_id IN (SELECT id FROM quizzes WHERE course_id = ?)',
+      'DELETE FROM quizzes WHERE course_id = ?',
+      'DELETE FROM grades WHERE course_id = ?',
+      'DELETE FROM lectures WHERE course_id = ?',
+      'DELETE FROM forum_posts WHERE course_id = ?',
+      'DELETE FROM enrollments WHERE course_id = ?',
+      'DELETE FROM courses WHERE id = ?',
+    ]) db.prepare(sql).run(courseId);
+    db.exec('COMMIT');
+    res.json({ message: 'Đã xóa lớp học phần' });
+  } catch (err: any) {
+    db.exec('ROLLBACK');
+    res.status(400).json({ error: err.message || 'Không thể xóa lớp học phần' });
+  }
+});
+
 // Lấy chi tiết lớp học kèm danh sách bài giảng
 router.get('/:id', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
   const courseId = req.params.id;

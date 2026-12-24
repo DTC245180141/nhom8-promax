@@ -35,6 +35,10 @@ class DatabaseService {
         created_at TEXT NOT NULL
       );
     `);
+        try {
+            this.db.exec('ALTER TABLE users ADD COLUMN avatar_url TEXT');
+        }
+        catch { /* Column already exists */ }
         // 2. Course Schema
         this.db.exec(`
       CREATE TABLE IF NOT EXISTS courses (
@@ -170,6 +174,21 @@ class DatabaseService {
         response_body TEXT NOT NULL,
         created_at TEXT NOT NULL,
         PRIMARY KEY (key, endpoint, user_id)
+      );
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id TEXT PRIMARY KEY,
+        user_id TEXT,
+        action TEXT NOT NULL,
+        resource TEXT NOT NULL,
+        details TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS password_reset_tokens (
+        token TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        used INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
       );
     `);
     }

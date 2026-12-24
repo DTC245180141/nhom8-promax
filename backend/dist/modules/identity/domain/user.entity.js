@@ -10,7 +10,8 @@ class User {
     role;
     department;
     createdAt;
-    constructor(id, code, name, email, passwordHash, role, department, createdAt) {
+    avatarUrl;
+    constructor(id, code, name, email, passwordHash, role, department, createdAt, avatarUrl) {
         this.id = id;
         this.code = code;
         this.name = name;
@@ -19,6 +20,7 @@ class User {
         this.role = role;
         this.department = department;
         this.createdAt = createdAt;
+        this.avatarUrl = avatarUrl;
     }
 }
 exports.User = User;

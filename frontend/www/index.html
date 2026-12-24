@@ -45,6 +45,12 @@
           <span>Đăng nhập / Đăng ký</span>
         </button>
 
+        <button onclick="openSearchModal()" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100" title="Tìm kiếm">
+          <i class="fa-solid fa-magnifying-glass"></i>
+        </button>
+        <button onclick="openProfileModal()" id="profile-button" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100" title="Hồ sơ">
+          <i class="fa-solid fa-user-gear"></i>
+        </button>
         <div id="user-badge" class="flex items-center space-x-2 border-l pl-3 border-slate-200">
           <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-xs" id="user-avatar">SV</div>
           <div class="hidden sm:block">
@@ -148,6 +154,8 @@
           <button onclick="openAuthModal('register')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-sm">
             <i class="fa-solid fa-user-plus mr-1"></i> Cấp tài khoản mới
           </button>
+          <button onclick="openActivityModal()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-sm">Lịch sử hoạt động</button>
+          <button onclick="createDatabaseBackup()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-sm">Sao lưu DB</button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
@@ -231,6 +239,15 @@
         </div>
         <div class="flex items-center space-x-2">
           <input id="grades-search" oninput="renderGradesTable()" type="text" placeholder="Tìm mã SV, tên SV..." class="hidden border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <button onclick="exportGradesCsv()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow">
+            <i class="fa-solid fa-file-csv mr-1"></i> Xuất CSV
+          </button>
+          <button onclick="printGradesReport()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg border">
+            <i class="fa-solid fa-file-pdf mr-1"></i> In / PDF
+          </button>
+          <button onclick="openStudyAssistantModal()" id="student-study-assistant-btn" class="bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow">
+            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Trợ lý học tập AI
+          </button>
           <button onclick="openManualGradeModal()" id="lecturer-manual-grade-btn" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow">
             <i class="fa-solid fa-pen-ruler mr-1"></i> Nhập / Sửa điểm
           </button>

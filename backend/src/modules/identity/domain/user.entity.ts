@@ -9,6 +9,7 @@ export class User {
     public readonly passwordHash: string,
     public readonly role: UserRole,
     public readonly department: string,
-    public readonly createdAt: Date
+    public readonly createdAt: Date,
+    public readonly avatarUrl?: string
   ) {}
 }

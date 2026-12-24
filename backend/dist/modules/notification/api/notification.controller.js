@@ -9,6 +9,33 @@ const event_bus_1 = require("../../../shared/events/event-bus");
 const router = (0, express_1.Router)();
 const db = database_service_1.DatabaseService.getInstance().db;
 const eventBus = event_bus_1.InMemoryEventBus.getInstance();
+function createUpcomingDeadlineAlerts(userId) {
+    const now = Date.now();
+    const horizon = now + 48 * 60 * 60 * 1000;
+    const assignments = db.prepare(`
+    SELECT a.id, a.title, a.deadline, c.code AS course_code
+    FROM assignments a
+    JOIN enrollments e ON e.course_id = a.course_id AND e.student_id = ?
+    JOIN courses c ON c.id = a.course_id
+    LEFT JOIN submissions s ON s.assignment_id = a.id AND s.student_id = ?
+    WHERE s.id IS NULL
+    ORDER BY a.deadline ASC
+  `).all(userId, userId);
+    const insert = db.prepare(`
+    INSERT INTO notifications (id, user_id, title, message, is_read, created_at)
+    VALUES (?, ?, ?, ?, 0, ?)
+  `);
+    for (const assignment of assignments) {
+        const deadline = new Date(assignment.deadline).getTime();
+        if (!Number.isFinite(deadline) || deadline < now || deadline > horizon)
+            continue;
+        const title = `Sắp đến hạn nộp: ${assignment.title}`;
+        const message = `Lớp ${assignment.course_code} còn hạn đến ${new Date(assignment.deadline).toLocaleString('vi-VN')}.`;
+        const exists = db.prepare('SELECT id FROM notifications WHERE user_id = ? AND title = ? AND message = ?').get(userId, title, message);
+        if (!exists)
+            insert.run((0, uuid_1.v4)(), userId, title, message, new Date().toISOString());
+    }
+}
 // Đăng ký nhận sự kiện từ các module khác để tạo thông báo tự động
 eventBus.subscribe('AssignmentCreated', (event) => {
     const { assignmentId, courseId, title, deadline } = event.payload;
@@ -45,6 +72,8 @@ eventBus.subscribe('QuizSubmitted', (event) => {
 // Lấy danh sách thông báo của người dùng hiện tại
 router.get('/', auth_middleware_1.authMiddleware, (req, res) => {
     const userId = req.user.id;
+    if (req.user.role === 'STUDENT')
+        createUpcomingDeadlineAlerts(userId);
     const stmt = db.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 50');
     res.json(stmt.all(userId));
 });

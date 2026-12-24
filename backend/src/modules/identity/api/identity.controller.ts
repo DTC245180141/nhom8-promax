@@ -2,6 +2,9 @@ import { Router, Request, Response } from 'express';
 import { IdentityService } from '../application/identity.service';
 import { IdentityRepository } from '../infrastructure/identity.repository';
 import { authMiddleware, AuthenticatedRequest, requireRole } from '../../../shared/middleware/auth.middleware';
+import bcrypt from 'bcryptjs';
+import { v4 as uuidv4 } from 'uuid';
+import { recordAudit } from '../../../shared/audit/audit.service';
 
 const router = Router();
 const repo = new IdentityRepository();
@@ -15,6 +18,7 @@ router.post('/register', async (req: Request, res: Response) => {
       return;
     }
     const result = await service.register(code, name, email, password, role, department || 'Khoa CNTT');
+    recordAudit(result.user.id, 'REGISTER', 'USER', { email, role });
     res.status(201).json(result);
   } catch (err: any) {
     res.status(400).json({ error: err.message });
@@ -29,14 +33,105 @@ router.post('/login', async (req: Request, res: Response) => {
       return;
     }
     const result = await service.login(email, password);
+    recordAudit(result.user.id, 'LOGIN', 'USER');
     res.json(result);
   } catch (err: any) {
     res.status(401).json({ error: err.message });
   }
 });
 
+router.post('/forgot-password', (req: Request, res: Response) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const user = repo.findByEmail(email);
+  // Luôn trả cùng một thông báo để không tiết lộ email nào có tài khoản.
+  if (!user) {
+    res.json({ message: 'Nếu email tồn tại, hướng dẫn khôi phục đã được tạo.' });
+    return;
+  }
+  const token = uuidv4();
+  const now = new Date();
+  const expires = new Date(now.getTime() + 15 * 60 * 1000);
+  const db = (repo as any).db;
+  db.prepare('INSERT INTO password_reset_tokens (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)').run(token, user.id, expires.toISOString(), now.toISOString());
+  // Demo local trả token để người dùng có thể hoàn tất luồng; production sẽ gửi qua email.
+  res.json({ message: 'Đã tạo mã khôi phục. Mã có hiệu lực 15 phút.', resetToken: token, expiresAt: expires.toISOString() });
+});
+
+router.post('/reset-password', async (req: Request, res: Response) => {
+  const { token, newPassword } = req.body || {};
+  if (!token || !newPassword || String(newPassword).length < 6) {
+    res.status(400).json({ error: 'Mã khôi phục và mật khẩu mới tối thiểu 6 ký tự là bắt buộc' });
+    return;
+  }
+  const db = (repo as any).db;
+  const reset = db.prepare('SELECT * FROM password_reset_tokens WHERE token = ? AND used = 0').get(token) as any;
+  if (!reset || new Date(reset.expires_at).getTime() < Date.now()) {
+    res.status(400).json({ error: 'Mã khôi phục không hợp lệ hoặc đã hết hạn' });
+    return;
+  }
+  const user = repo.findById(reset.user_id);
+  if (!user) {
+    res.status(400).json({ error: 'Tài khoản không còn tồn tại' });
+    return;
+  }
+  repo.updateProfile(user.id, { code: user.code, name: user.name, email: user.email, role: user.role, department: user.department, passwordHash: await bcrypt.hash(newPassword, 10) });
+  db.prepare('UPDATE password_reset_tokens SET used = 1 WHERE token = ?').run(token);
+  recordAudit(user.id, 'RESET_PASSWORD', 'USER');
+  res.json({ message: 'Đặt lại mật khẩu thành công' });
+});
+
 router.get('/me', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
   res.json({ user: req.user });
+});
+
+router.get('/profile', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
+  const user = repo.findById(req.user!.id);
+  if (!user) {
+    res.status(404).json({ error: 'Không tìm thấy hồ sơ' });
+    return;
+  }
+  res.json({ user: service.sanitize(user) });
+});
+
+router.patch('/profile', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = repo.findById(req.user!.id);
+    if (!user) {
+      res.status(404).json({ error: 'Không tìm thấy hồ sơ' });
+      return;
+    }
+    const { name, email, department, avatarUrl } = req.body;
+    if (!name || !email || !department) {
+      res.status(400).json({ error: 'Họ tên, email và khoa/đơn vị là bắt buộc' });
+      return;
+    }
+    repo.updateProfile(user.id, { code: user.code, name, email, role: user.role, department, avatarUrl: avatarUrl || '' });
+    const updated = repo.findById(user.id)!;
+    recordAudit(user.id, 'UPDATE_PROFILE', 'USER');
+    res.json({ token: service.generateToken(updated), user: service.sanitize(updated) });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'Không thể cập nhật hồ sơ' });
+  }
+});
+
+router.patch('/profile/password', authMiddleware, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = repo.findById(req.user!.id);
+    const { currentPassword, newPassword } = req.body;
+    if (!user || !currentPassword || !newPassword || newPassword.length < 6) {
+      res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự' });
+      return;
+    }
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      res.status(400).json({ error: 'Mật khẩu hiện tại không chính xác' });
+      return;
+    }
+    repo.updateProfile(user.id, { code: user.code, name: user.name, email: user.email, role: user.role, department: user.department, passwordHash: await bcrypt.hash(newPassword, 10) });
+    recordAudit(user.id, 'CHANGE_PASSWORD', 'USER');
+    res.json({ message: 'Đổi mật khẩu thành công' });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'Không thể đổi mật khẩu' });
+  }
 });
 
 router.get('/users', authMiddleware, requireRole('ADMIN', 'LECTURER'), (req: AuthenticatedRequest, res: Response) => {
@@ -44,6 +139,59 @@ router.get('/users', authMiddleware, requireRole('ADMIN', 'LECTURER'), (req: Aut
   const effectiveRole = req.user!.role === 'LECTURER' ? 'STUDENT' : requestedRole;
   const users = service.listUsers(effectiveRole);
   res.json(users);
+});
+
+router.patch('/users/:id', authMiddleware, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = String(req.params.id);
+    const { code, name, email, role, department, password } = req.body;
+    if (!code || !name || !email || !role || !department) {
+      res.status(400).json({ error: 'Thiếu thông tin tài khoản bắt buộc' });
+      return;
+    }
+    if (!['STUDENT', 'LECTURER', 'ADMIN'].includes(role)) {
+      res.status(400).json({ error: 'Vai trò không hợp lệ' });
+      return;
+    }
+    const passwordHash = password ? await bcrypt.hash(password, 10) : undefined;
+    repo.updateProfile(userId, { code, name, email, role, department, passwordHash });
+    const updated = repo.findById(userId);
+    if (!updated) {
+      res.status(404).json({ error: 'Không tìm thấy tài khoản' });
+      return;
+    }
+    res.json({ user: service.sanitize(updated) });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'Không thể cập nhật tài khoản' });
+  }
+});
+
+router.delete('/users/:id', authMiddleware, requireRole('ADMIN'), (req: AuthenticatedRequest, res: Response) => {
+  const userId = String(req.params.id);
+  if (userId === req.user!.id) {
+    res.status(400).json({ error: 'Không thể tự xóa tài khoản Admin đang đăng nhập' });
+    return;
+  }
+  const db = (repo as any).db;
+  const existing = repo.findById(userId);
+  if (!existing) {
+    res.status(404).json({ error: 'Không tìm thấy tài khoản' });
+    return;
+  }
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM enrollments WHERE student_id = ?').run(userId);
+    db.prepare('DELETE FROM notifications WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM grades WHERE student_id = ?').run(userId);
+    db.prepare('DELETE FROM submissions WHERE student_id = ?').run(userId);
+    db.prepare('DELETE FROM quiz_attempts WHERE student_id = ?').run(userId);
+    repo.remove(userId);
+    db.exec('COMMIT');
+    res.json({ message: 'Đã xóa tài khoản', id: userId });
+  } catch (err: any) {
+    db.exec('ROLLBACK');
+    res.status(400).json({ error: err.message || 'Không thể xóa tài khoản' });
+  }
 });
 
 export const identityRouter = router;

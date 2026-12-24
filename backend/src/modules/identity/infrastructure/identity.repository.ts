@@ -16,7 +16,8 @@ export class IdentityRepository {
       row.password_hash,
       row.role,
       row.department,
-      new Date(row.created_at)
+      new Date(row.created_at),
+      row.avatar_url || undefined
     );
   }
 
@@ -32,14 +33,15 @@ export class IdentityRepository {
       row.password_hash,
       row.role,
       row.department,
-      new Date(row.created_at)
+      new Date(row.created_at),
+      row.avatar_url || undefined
     );
   }
 
   public save(user: User): void {
     const stmt = this.db.prepare(`
-      INSERT INTO users (id, code, name, email, password_hash, role, department, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO users (id, code, name, email, password_hash, role, department, created_at, avatar_url)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       user.id,
@@ -49,7 +51,8 @@ export class IdentityRepository {
       user.passwordHash,
       user.role,
       user.department,
-      user.createdAt.toISOString()
+      user.createdAt.toISOString(),
+      user.avatarUrl || null
     );
   }
 
@@ -72,5 +75,21 @@ export class IdentityRepository {
       department: row.department,
       createdAt: new Date(row.created_at),
     }));
+  }
+
+  public updateProfile(id: string, profile: { code: string; name: string; email: string; role: string; department: string; passwordHash?: string; avatarUrl?: string }): void {
+    if (profile.passwordHash) {
+      this.db.prepare(`
+        UPDATE users SET code = ?, name = ?, email = ?, role = ?, department = ?, password_hash = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?
+      `).run(profile.code, profile.name, profile.email, profile.role, profile.department, profile.passwordHash, profile.avatarUrl || null, id);
+      return;
+    }
+    this.db.prepare(`
+      UPDATE users SET code = ?, name = ?, email = ?, role = ?, department = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?
+    `).run(profile.code, profile.name, profile.email, profile.role, profile.department, profile.avatarUrl || null, id);
+  }
+
+  public remove(id: string): void {
+    this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
   }
 }

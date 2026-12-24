@@ -10,21 +10,21 @@ class IdentityRepository {
         const row = stmt.get(email);
         if (!row)
             return null;
-        return new user_entity_1.User(row.id, row.code, row.name, row.email, row.password_hash, row.role, row.department, new Date(row.created_at));
+        return new user_entity_1.User(row.id, row.code, row.name, row.email, row.password_hash, row.role, row.department, new Date(row.created_at), row.avatar_url || undefined);
     }
     findById(id) {
         const stmt = this.db.prepare('SELECT * FROM users WHERE id = ?');
         const row = stmt.get(id);
         if (!row)
             return null;
-        return new user_entity_1.User(row.id, row.code, row.name, row.email, row.password_hash, row.role, row.department, new Date(row.created_at));
+        return new user_entity_1.User(row.id, row.code, row.name, row.email, row.password_hash, row.role, row.department, new Date(row.created_at), row.avatar_url || undefined);
     }
     save(user) {
         const stmt = this.db.prepare(`
-      INSERT INTO users (id, code, name, email, password_hash, role, department, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO users (id, code, name, email, password_hash, role, department, created_at, avatar_url)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-        stmt.run(user.id, user.code, user.name, user.email, user.passwordHash, user.role, user.department, user.createdAt.toISOString());
+        stmt.run(user.id, user.code, user.name, user.email, user.passwordHash, user.role, user.department, user.createdAt.toISOString(), user.avatarUrl || null);
     }
     count() {
         const stmt = this.db.prepare('SELECT COUNT(*) as cnt FROM users');
@@ -44,6 +44,20 @@ class IdentityRepository {
             department: row.department,
             createdAt: new Date(row.created_at),
         }));
+    }
+    updateProfile(id, profile) {
+        if (profile.passwordHash) {
+            this.db.prepare(`
+        UPDATE users SET code = ?, name = ?, email = ?, role = ?, department = ?, password_hash = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?
+      `).run(profile.code, profile.name, profile.email, profile.role, profile.department, profile.passwordHash, profile.avatarUrl || null, id);
+            return;
+        }
+        this.db.prepare(`
+      UPDATE users SET code = ?, name = ?, email = ?, role = ?, department = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?
+    `).run(profile.code, profile.name, profile.email, profile.role, profile.department, profile.avatarUrl || null, id);
+    }
+    remove(id) {
+        this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
     }
 }
 exports.IdentityRepository = IdentityRepository;

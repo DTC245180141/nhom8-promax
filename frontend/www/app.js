@@ -1,6 +1,10 @@
+// The frontend is served separately from the API during local development
+// (frontend:5500, backend:5000). Calling window.location.origin here makes
+// every auth request go to the static frontend server and return 404.
+const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 const API_URL =
-  window.location.protocol === 'file:'
-    ? 'http://localhost:5000/api'
+  window.location.protocol === 'file:' || isLocalHost
+    ? `http://${isLocalHost ? window.location.hostname : 'localhost'}:5000/api`
     : `${window.location.origin}/api`;
 
 const DEMO_ACCOUNTS = {
@@ -109,7 +113,11 @@ function applyAuthSession(token, user) {
   const avatarLabels = { STUDENT: 'SV', LECTURER: 'GV', ADMIN: 'AD' };
   document.getElementById('user-name').innerText = `${user.name} (${user.code})`;
   document.getElementById('user-role').innerText = `${roleLabels[user.role] || user.role} • ${user.department}`;
-  document.getElementById('user-avatar').innerText = avatarLabels[user.role] || 'US';
+  const avatarElement = document.getElementById('user-avatar');
+  avatarElement.innerText = avatarLabels[user.role] || 'US';
+  avatarElement.style.backgroundImage = user.avatarUrl ? `url("${String(user.avatarUrl).replace(/"/g, '')}")` : '';
+  avatarElement.style.backgroundSize = user.avatarUrl ? 'cover' : '';
+  avatarElement.style.color = user.avatarUrl ? 'transparent' : '';
 
   ['STUDENT', 'LECTURER', 'ADMIN'].forEach((r) => {
     const el = document.getElementById(`btn-role-${r.toLowerCase()}`);
@@ -127,6 +135,7 @@ function applyAuthSession(token, user) {
   document.getElementById('lecturer-manual-grade-btn').classList.toggle('hidden', !canManageCourse);
   document.getElementById('lecturer-broadcast-btn').classList.toggle('hidden', !canManageCourse);
   document.getElementById('grades-search').classList.toggle('hidden', !canManageCourse);
+  document.getElementById('student-study-assistant-btn').classList.toggle('hidden', user.role !== 'STUDENT');
   document.getElementById('btn-course-catalog').classList.toggle('hidden', user.role !== 'STUDENT');
   document.getElementById('admin-users-panel').classList.toggle('hidden', user.role !== 'ADMIN');
 
@@ -172,6 +181,121 @@ async function retryConnection() {
   loginAs('STUDENT');
 }
 
+async function openProfileModal() {
+  const { res, data } = await apiFetch('/auth/profile');
+  if (!res.ok) return showToast(data.error || 'Không thể tải hồ sơ', true);
+  const user = data.user;
+  openModal('Hồ sơ cá nhân & Bảo mật', `
+    <div class="space-y-4">
+      <form onsubmit="saveProfile(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <input id="profile-name" required value="${escapeHtml(user.name)}" placeholder="Họ và tên" class="border rounded-lg px-3 py-2 text-xs">
+          <input id="profile-email" required type="email" value="${escapeHtml(user.email)}" placeholder="Email" class="border rounded-lg px-3 py-2 text-xs">
+        </div>
+        <input id="profile-department" required value="${escapeHtml(user.department)}" placeholder="Khoa / Đơn vị" class="w-full border rounded-lg px-3 py-2 text-xs">
+        <input id="profile-avatar" type="url" value="${escapeHtml(user.avatarUrl || '')}" placeholder="URL ảnh đại diện (tùy chọn)" class="w-full border rounded-lg px-3 py-2 text-xs">
+        <button class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg text-xs">Lưu thông tin cá nhân</button>
+      </form>
+      <form onsubmit="changePassword(event)" class="border-t pt-4 space-y-3">
+        <div class="text-xs font-bold text-slate-700">Đổi mật khẩu</div>
+        <input id="current-password" required type="password" placeholder="Mật khẩu hiện tại" class="w-full border rounded-lg px-3 py-2 text-xs">
+        <input id="new-password" required minlength="6" type="password" placeholder="Mật khẩu mới (ít nhất 6 ký tự)" class="w-full border rounded-lg px-3 py-2 text-xs">
+        <button class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 rounded-lg text-xs">Đổi mật khẩu</button>
+      </form>
+      <button onclick="logout()" class="w-full border border-red-200 text-red-600 hover:bg-red-50 font-bold py-2 rounded-lg text-xs">Đăng xuất khỏi phiên này</button>
+    </div>`);
+}
+
+function logout() {
+  stopActiveQuizTimers();
+  authToken = null;
+  currentUser = null;
+  localStorage.removeItem('ulms_token');
+  localStorage.removeItem('ulms_user');
+  closeModal();
+  document.getElementById('user-name').innerText = 'Chưa đăng nhập';
+  document.getElementById('user-role').innerText = 'Hãy đăng nhập để tiếp tục';
+  showToast('Đã đăng xuất');
+}
+
+function openForgotPasswordModal() {
+  openModal('Khôi phục mật khẩu', `
+    <form onsubmit="requestPasswordReset(event)" class="space-y-3">
+      <p class="text-xs text-slate-500">Nhập email tài khoản để tạo mã khôi phục dùng trong 15 phút.</p>
+      <input id="forgot-email" type="email" required placeholder="Email tài khoản" class="w-full border rounded-lg px-3 py-2 text-xs">
+      <button class="w-full bg-blue-600 text-white font-bold py-2 rounded-lg text-xs">Tạo mã khôi phục</button>
+    </form>`);
+}
+
+async function requestPasswordReset(event) {
+  event.preventDefault();
+  const { res, data } = await apiFetch('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email: document.getElementById('forgot-email').value.trim() }) });
+  if (!res.ok) return showToast(data.error || 'Không thể tạo mã khôi phục', true);
+  if (!data.resetToken) return showToast(data.message);
+  openModal('Đặt lại mật khẩu', `
+    <form onsubmit="submitPasswordReset(event)" class="space-y-3">
+      <p class="text-xs text-amber-700 bg-amber-50 rounded-lg p-2">Mã demo của bạn: <code class="font-bold break-all">${escapeHtml(data.resetToken)}</code></p>
+      <input id="reset-token" required value="${escapeHtml(data.resetToken)}" class="w-full border rounded-lg px-3 py-2 text-xs" placeholder="Mã khôi phục">
+      <input id="reset-password" required minlength="6" type="password" class="w-full border rounded-lg px-3 py-2 text-xs" placeholder="Mật khẩu mới">
+      <button class="w-full bg-indigo-600 text-white font-bold py-2 rounded-lg text-xs">Đặt lại mật khẩu</button>
+    </form>`);
+}
+
+async function submitPasswordReset(event) {
+  event.preventDefault();
+  const { res, data } = await apiFetch('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token: document.getElementById('reset-token').value.trim(), newPassword: document.getElementById('reset-password').value }) });
+  if (!res.ok) return showToast(data.error || 'Không thể đặt lại mật khẩu', true);
+  closeModal();
+  showToast('Đặt lại mật khẩu thành công. Hãy đăng nhập lại.');
+}
+
+async function saveProfile(event) {
+  event.preventDefault();
+  const { res, data } = await apiFetch('/auth/profile', { method: 'PATCH', body: JSON.stringify({
+    name: document.getElementById('profile-name').value.trim(),
+    email: document.getElementById('profile-email').value.trim(),
+    department: document.getElementById('profile-department').value.trim(),
+    avatarUrl: document.getElementById('profile-avatar').value.trim(),
+  }) });
+  if (!res.ok) return showToast(data.error || 'Không thể lưu hồ sơ', true);
+  applyAuthSession(data.token, data.user);
+  closeModal();
+  showToast('Đã cập nhật hồ sơ');
+}
+
+async function changePassword(event) {
+  event.preventDefault();
+  const { res, data } = await apiFetch('/auth/profile/password', { method: 'PATCH', body: JSON.stringify({
+    currentPassword: document.getElementById('current-password').value,
+    newPassword: document.getElementById('new-password').value,
+  }) });
+  if (!res.ok) return showToast(data.error || 'Không thể đổi mật khẩu', true);
+  event.target.reset();
+  showToast('Đổi mật khẩu thành công');
+}
+
+async function openSearchModal() {
+  openModal('Tìm kiếm U-LMS', `
+    <form onsubmit="runSearch(event)" class="flex gap-2 mb-4">
+      <input id="global-search-input" required minlength="2" autofocus placeholder="Tìm bài tập, lớp học, sinh viên..." class="flex-1 border rounded-lg px-3 py-2 text-xs">
+      <button class="bg-blue-600 text-white px-4 rounded-lg text-xs font-bold">Tìm</button>
+    </form>
+    <div id="global-search-results" class="space-y-2 text-xs text-slate-600"></div>`);
+}
+
+async function runSearch(event) {
+  event.preventDefault();
+  const q = document.getElementById('global-search-input').value.trim();
+  const { res, data } = await apiFetch(`/search?q=${encodeURIComponent(q)}`);
+  if (!res.ok) return showToast(data.error || 'Không thể tìm kiếm', true);
+  const box = document.getElementById('global-search-results');
+  box.innerHTML = data.results.length ? data.results.map((item) => `
+    <div class="border rounded-lg p-3 flex items-center justify-between gap-3">
+      <div><div class="font-bold text-slate-800">${escapeHtml(item.title || item.name)}</div><div class="text-[11px] text-slate-500">${escapeHtml(item.type)} ${escapeHtml(item.code || item.course_code || item.email || '')}</div></div>
+      <span class="text-[10px] bg-slate-100 px-2 py-1 rounded">${escapeHtml(item.type)}</span>
+    </div>`).join('') : '<div class="text-center text-slate-400 py-5">Không tìm thấy kết quả phù hợp.</div>';
+}
+
 function openAuthModal(defaultMode = 'login') {
   openModal(
     'Tài Khoản U-LMS (Đăng nhập / Đăng ký)',
@@ -195,6 +319,7 @@ function openAuthModal(defaultMode = 'login') {
         • SV 1: <code>sinhvien1@ulms.edu.vn</code> | SV 2: <code>sinhvien2@ulms.edu.vn</code><br>
         • GV: <code>giangvien@ulms.edu.vn</code> | Admin: <code>admin@ulms.edu.vn</code>
       </div>
+      <button type="button" onclick="openForgotPasswordModal()" class="text-[11px] text-blue-600 hover:underline">Quên mật khẩu?</button>
       <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg text-xs">Đăng nhập</button>
     </form>
 
@@ -310,6 +435,13 @@ function onCourseChange() {
   loadForum();
 }
 
+function getActiveCourseId() {
+  const select = document.getElementById('global-course-select');
+  if (!selectedCourseId && select && select.value) selectedCourseId = select.value;
+  if (!selectedCourseId && coursesCache.length) selectedCourseId = coursesCache[0].id;
+  return selectedCourseId;
+}
+
 async function loadCourses() {
   const { res, data: courses } = await apiFetch('/courses');
   if (!res.ok) return;
@@ -401,9 +533,13 @@ async function loadCourses() {
         </button>
         ${
           canEdit
-            ? `<button onclick="openCourseStudentsModal('${escapeHtml(c.id)}', '${escapeHtml(c.code)}')" class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg">
+            ? `<div class="flex items-center gap-2">
+                <button onclick="openEditCourseModal('${escapeHtml(c.id)}')" class="text-[11px] font-semibold text-blue-600 hover:underline">Sửa môn</button>
+                <button onclick="deleteCourse('${escapeHtml(c.id)}', '${escapeHtml(c.code)}')" class="text-[11px] font-semibold text-red-600 hover:underline">Xóa</button>
+                <button onclick="openCourseStudentsModal('${escapeHtml(c.id)}', '${escapeHtml(c.code)}')" class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg">
                 <i class="fa-solid fa-users mr-1"></i>Sinh viên lớp
-              </button>`
+                </button>
+              </div>`
             : ''
         }
       </div>
@@ -444,6 +580,40 @@ function openLectureReaderModal(lectureId) {
     </div>
   `
   );
+}
+
+function openEditCourseModal(courseId) {
+  const course = coursesCache.find((item) => item.id === courseId);
+  if (!course) return;
+  openModal('Chỉnh sửa môn học / học kỳ', `
+    <form onsubmit="submitEditCourse(event, '${escapeHtml(courseId)}')" class="space-y-3">
+      <input id="edit-course-code" required value="${escapeHtml(course.code)}" class="w-full border rounded-lg px-3 py-2 text-xs" placeholder="Mã môn">
+      <input id="edit-course-title" required value="${escapeHtml(course.title)}" class="w-full border rounded-lg px-3 py-2 text-xs" placeholder="Tên môn">
+      <input id="edit-course-semester" required value="${escapeHtml(course.semester)}" class="w-full border rounded-lg px-3 py-2 text-xs" placeholder="Học kỳ / Năm học">
+      <button class="w-full bg-blue-600 text-white font-bold py-2 rounded-lg text-xs">Lưu thay đổi</button>
+    </form>`);
+}
+
+async function submitEditCourse(event, courseId) {
+  event.preventDefault();
+  const { res, data } = await apiFetch(`/courses/${courseId}`, { method: 'PATCH', body: JSON.stringify({
+    code: document.getElementById('edit-course-code').value.trim(),
+    title: document.getElementById('edit-course-title').value.trim(),
+    semester: document.getElementById('edit-course-semester').value.trim(),
+  }) });
+  if (!res.ok) return showToast(data.error || 'Không thể sửa môn học', true);
+  closeModal();
+  await loadCourses();
+  showToast('Đã cập nhật môn học');
+}
+
+async function deleteCourse(courseId, code) {
+  if (!confirm(`Xóa lớp ${code}? Toàn bộ bài tập, điểm và ghi danh liên quan sẽ bị xóa.`)) return;
+  const { res, data } = await apiFetch(`/courses/${courseId}`, { method: 'DELETE' });
+  if (!res.ok) return showToast(data.error || 'Không thể xóa môn học', true);
+  if (selectedCourseId === courseId) selectedCourseId = '';
+  await loadCourses();
+  showToast('Đã xóa lớp học phần');
 }
 
 function openCreateCourseModal() {
@@ -645,6 +815,7 @@ async function enrollStudentByLecturer(courseId, courseCode) {
 async function loadAdminUsers() {
   const { res, data: users } = await apiFetch('/auth/users');
   if (!res.ok) return;
+  adminUsersCache = users;
   const tbody = document.getElementById('admin-users-tbody');
   tbody.innerHTML = users
     .map(
@@ -657,14 +828,81 @@ async function loadAdminUsers() {
         u.role === 'ADMIN' ? 'bg-red-100 text-red-700' : u.role === 'LECTURER' ? 'bg-indigo-100 text-indigo-700' : 'bg-blue-100 text-blue-700'
       }">${escapeHtml(u.role)}</span></td>
       <td class="py-2 px-3 text-slate-500">${escapeHtml(u.department)}</td>
+      <td class="py-2 px-3 whitespace-nowrap">
+        <button onclick="openEditUserModal('${escapeHtml(u.id)}')" class="text-blue-600 hover:underline mr-2">Sửa</button>
+        <button onclick="deleteUser('${escapeHtml(u.id)}', '${escapeHtml(u.name)}')" class="text-red-600 hover:underline">Xóa</button>
+      </td>
     </tr>`
     )
     .join('');
 }
 
+let adminUsersCache = [];
+
+async function openActivityModal() {
+  const { res, data } = await apiFetch('/admin/activity');
+  if (!res.ok) return showToast(data.error || 'Không thể tải lịch sử hoạt động', true);
+  openModal('Lịch sử hoạt động người dùng', `
+    <div class="max-h-96 overflow-y-auto space-y-2">${data.length ? data.map((item) => `
+      <div class="border rounded-lg p-3 text-xs flex justify-between gap-3"><div><b>${escapeHtml(item.action)}</b> · ${escapeHtml(item.resource)}<div class="text-slate-500">${escapeHtml(item.user_name || 'Hệ thống')} ${escapeHtml(item.user_email || '')}</div></div><span class="text-[10px] text-slate-400 whitespace-nowrap">${new Date(item.created_at).toLocaleString('vi-VN')}</span></div>`).join('') : '<p class="text-center text-slate-400 py-6">Chưa có hoạt động nào.</p>'}</div>`);
+}
+
+async function createDatabaseBackup() {
+  if (!confirm('Tạo bản sao lưu database hiện tại?')) return;
+  const { res, data } = await apiFetch('/admin/backup', { method: 'POST' });
+  if (!res.ok) return showToast(data.error || 'Không thể sao lưu database', true);
+  showToast(`${data.message}: ${data.filename}`);
+}
+
+function openEditUserModal(userId) {
+  const user = adminUsersCache.find((item) => item.id === userId);
+  if (!user) return;
+  openModal('Cập nhật tài khoản', `
+    <form onsubmit="submitEditUser(event, '${escapeHtml(user.id)}')" class="space-y-3">
+      <input id="edit-code" required value="${escapeHtml(user.code)}" placeholder="Mã số" class="w-full border rounded-lg px-3 py-2 text-xs">
+      <input id="edit-name" required value="${escapeHtml(user.name)}" placeholder="Họ và tên" class="w-full border rounded-lg px-3 py-2 text-xs">
+      <input id="edit-email" required type="email" value="${escapeHtml(user.email)}" placeholder="Email" class="w-full border rounded-lg px-3 py-2 text-xs">
+      <select id="edit-role" class="w-full border rounded-lg px-3 py-2 text-xs">
+        ${['STUDENT', 'LECTURER', 'ADMIN'].map((role) => `<option value="${role}" ${user.role === role ? 'selected' : ''}>${role}</option>`).join('')}
+      </select>
+      <input id="edit-department" required value="${escapeHtml(user.department)}" placeholder="Khoa / Đơn vị" class="w-full border rounded-lg px-3 py-2 text-xs">
+      <input id="edit-password" type="password" minlength="6" placeholder="Mật khẩu mới (để trống nếu không đổi)" class="w-full border rounded-lg px-3 py-2 text-xs">
+      <button class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 rounded-lg text-xs">Lưu thay đổi</button>
+    </form>`);
+}
+
+async function submitEditUser(event, userId) {
+  event.preventDefault();
+  const password = document.getElementById('edit-password').value;
+  const { res, data } = await apiFetch(`/auth/users/${userId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      code: document.getElementById('edit-code').value.trim(),
+      name: document.getElementById('edit-name').value.trim(),
+      email: document.getElementById('edit-email').value.trim(),
+      role: document.getElementById('edit-role').value,
+      department: document.getElementById('edit-department').value.trim(),
+      ...(password ? { password } : {}),
+    }),
+  });
+  if (!res.ok) return showToast(data.error || 'Không thể cập nhật tài khoản', true);
+  closeModal();
+  loadAdminUsers();
+  showToast('Đã cập nhật tài khoản');
+}
+
+async function deleteUser(userId, name) {
+  if (!confirm(`Xóa tài khoản ${name}? Dữ liệu ghi danh, điểm và bài nộp liên quan cũng sẽ bị xóa.`)) return;
+  const { res, data } = await apiFetch(`/auth/users/${userId}`, { method: 'DELETE' });
+  if (!res.ok) return showToast(data.error || 'Không thể xóa tài khoản', true);
+  loadAdminUsers();
+  showToast('Đã xóa tài khoản');
+}
+
 // ==================== TAB 2: ASSIGNMENTS ====================
 async function loadAssignments() {
   const container = document.getElementById('assignments-list');
+  getActiveCourseId();
   if (!selectedCourseId) {
     container.innerHTML = '<div class="bg-white border rounded-xl p-6 text-center text-xs text-slate-500">Vui lòng chọn một lớp học phần.</div>';
     return;
@@ -786,6 +1024,10 @@ function openSubmitAssignmentModal(assignmentId) {
         <label class="block text-xs font-semibold text-slate-700 mb-1">Link tệp đính kèm (PDF / GitHub / Drive)</label>
         <input id="sub-url" value="${escapeHtml(initialUrl)}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
       </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Hoặc tải tệp trực tiếp (tối đa 5MB)</label>
+        <input id="sub-file" type="file" accept=".pdf,.doc,.docx,.zip,.png,.jpg" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+      </div>
       <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-xs">
         <i class="fa-solid fa-paper-plane mr-1"></i> Xác nhận nộp bài
       </button>
@@ -798,7 +1040,17 @@ async function submitAssignmentForm(e, assignmentId, expectedVersion) {
   e.preventDefault();
   const draftKey = `ulms_assign_draft_${currentUser.id}_${assignmentId}`;
   const submittedText = document.getElementById('sub-text').value.trim();
-  const fileUrl = document.getElementById('sub-url').value.trim();
+  let fileUrl = document.getElementById('sub-url').value.trim();
+  const selectedFile = document.getElementById('sub-file').files[0];
+  if (selectedFile) {
+    if (selectedFile.size > 5 * 1024 * 1024) return showToast('Tệp vượt quá giới hạn 5MB', true);
+    fileUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(selectedFile);
+    });
+  }
 
   const { res, data } = await apiFetch(`/assignments/${assignmentId}/submit`, {
     method: 'POST',
@@ -1256,6 +1508,7 @@ async function submitCreateQuiz(e) {
 // ==================== TAB 4: GRADES ====================
 async function loadGrades() {
   if (!currentUser) return;
+  getActiveCourseId();
   if (currentUser.role === 'STUDENT') {
     document.getElementById('grades-subtitle').innerText = 'Bảng điểm cá nhân (tự động đồng bộ từ Quiz và điểm giảng viên chấm)';
     const { res, data } = await apiFetch('/grades/my-grades');
@@ -1342,6 +1595,47 @@ function renderGradesTable() {
       </tr>`
     )
     .join('');
+}
+
+function exportGradesCsv() {
+  if (!gradesCache.length) return showToast('Chưa có dữ liệu điểm để xuất', true);
+  const isStudent = currentUser.role === 'STUDENT';
+  const headers = isStudent ? ['Môn học', 'Loại bài', 'Điểm', 'Nhận xét', 'Cập nhật'] : ['Mã SV', 'Sinh viên', 'Loại bài', 'Điểm', 'Nhận xét', 'Cập nhật'];
+  const rows = gradesCache.map((g) => isStudent
+    ? [g.course_code, g.item_type, g.score, g.feedback || '', g.graded_at]
+    : [g.student_code, g.student_name, g.item_type, g.score, g.feedback || '', g.graded_at]);
+  const csv = [headers, ...rows].map((row) => row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `ulms-bang-diem-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function printGradesReport() {
+  if (!gradesCache.length) return showToast('Chưa có dữ liệu điểm để in', true);
+  window.print();
+}
+
+async function openStudyAssistantModal() {
+  const { res, data } = await apiFetch('/ai/study-plan');
+  if (!res.ok) return showToast(data.error || 'Không thể tạo gợi ý học tập', true);
+  const riskClass = data.riskLevel === 'LOW' ? 'text-emerald-700 bg-emerald-50' : data.riskLevel === 'MEDIUM' ? 'text-amber-700 bg-amber-50' : 'text-red-700 bg-red-50';
+  openModal('Trợ lý học tập AI', `
+    <div class="space-y-4">
+      <div class="${riskClass} rounded-xl p-3 text-xs font-semibold">Mức cần chú ý: ${escapeHtml(data.riskLevel)} ${data.average === null ? '(chưa đủ dữ liệu)' : `• Điểm trung bình ${data.average}/10`}</div>
+      <div>
+        <div class="font-bold text-sm text-slate-800 mb-2">Gợi ý cá nhân hóa</div>
+        <ul class="space-y-2 text-xs text-slate-700 list-disc pl-5">${data.recommendations.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
+      </div>
+      <div class="border-t pt-3">
+        <div class="font-bold text-sm text-slate-800 mb-2">Bài tập sắp tới</div>
+        ${data.upcomingAssignments.length ? data.upcomingAssignments.map((item) => `<div class="flex justify-between gap-3 text-xs py-2 border-b last:border-0"><span>${escapeHtml(item.title)}</span><span class="text-slate-500 whitespace-nowrap">${new Date(item.deadline).toLocaleString('vi-VN')}</span></div>`).join('') : '<p class="text-xs text-slate-400">Bạn đã hoàn thành các bài tập hiện có.</p>'}
+      </div>
+      <p class="text-[10px] text-slate-400">Gợi ý được tạo từ dữ liệu điểm và deadline trong U-LMS.</p>
+    </div>`);
 }
 
 async function openManualGradeModal() {
