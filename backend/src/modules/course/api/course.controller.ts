@@ -75,6 +75,17 @@ router.get('/:id', authMiddleware, (req: AuthenticatedRequest, res: Response) =>
     return;
   }
 
+  // NFR-05: Sinh viên chỉ xem được tài liệu của lớp học phần đã đăng ký
+  if (req.user!.role === 'STUDENT') {
+    const enrolled = db
+      .prepare('SELECT id FROM enrollments WHERE course_id = ? AND student_id = ?')
+      .get(courseId, req.user!.id);
+    if (!enrolled) {
+      res.status(403).json({ error: 'Forbidden: Bạn chưa ghi danh lớp học phần này' });
+      return;
+    }
+  }
+
   const lectureStmt = db.prepare('SELECT * FROM lectures WHERE course_id = ? ORDER BY created_at ASC');
   const lectures = lectureStmt.all(courseId);
 

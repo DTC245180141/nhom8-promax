@@ -72,4 +72,21 @@ router.post('/posts/:id/comments', auth_middleware_1.authMiddleware, (req, res) 
     stmt.run(id, postId, user.id, user.name, user.role, content, createdAt);
     res.status(201).json({ id, postId, content, authorName: user.name, createdAt });
 });
+// Xóa bài thảo luận (Tác giả hoặc Giảng viên/Admin)
+router.delete('/posts/:id', auth_middleware_1.authMiddleware, (req, res) => {
+    const postId = req.params.id;
+    const user = req.user;
+    const post = db.prepare('SELECT id, author_id FROM forum_posts WHERE id = ?').get(postId);
+    if (!post) {
+        res.status(404).json({ error: 'Không tìm thấy chủ đề thảo luận' });
+        return;
+    }
+    if (post.author_id !== user.id && user.role !== 'LECTURER' && user.role !== 'ADMIN') {
+        res.status(403).json({ error: 'Forbidden: Bạn không có quyền xóa chủ đề này' });
+        return;
+    }
+    db.prepare('DELETE FROM forum_comments WHERE post_id = ?').run(postId);
+    db.prepare('DELETE FROM forum_posts WHERE id = ?').run(postId);
+    res.json({ message: 'Đã xóa chủ đề thảo luận' });
+});
 exports.forumRouter = router;

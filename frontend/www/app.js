@@ -1326,7 +1326,10 @@ function renderGradesTable() {
         ? `
       <tr>
         <td class="py-3 px-4 font-semibold text-slate-900">[${escapeHtml(g.course_code)}] ${escapeHtml(g.course_title)}</td>
-        <td class="py-3 px-4"><span class="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded">${escapeHtml(g.item_type)}</span></td>
+        <td class="py-3 px-4">
+          <span class="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded">${escapeHtml(g.item_type)}</span>
+          ${g.item_title && g.item_title !== g.item_type ? `<div class="text-xs text-slate-600 mt-1">${escapeHtml(g.item_title)}</div>` : ''}
+        </td>
         <td class="py-3 px-4 font-bold text-base ${g.score >= 5 ? 'text-green-600' : 'text-red-600'}">${g.score}</td>
         <td class="py-3 px-4 text-slate-500 text-xs">${escapeHtml(g.feedback || 'Tự động chấm bởi Quiz Module')}</td>
         <td class="py-3 px-4 text-slate-400 text-xs">${new Date(g.graded_at).toLocaleString('vi-VN')}</td>
@@ -1335,7 +1338,10 @@ function renderGradesTable() {
       <tr>
         <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(g.student_code)}</td>
         <td class="py-3 px-4">${escapeHtml(g.student_name)}</td>
-        <td class="py-3 px-4"><span class="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded">${escapeHtml(g.item_type)}</span></td>
+        <td class="py-3 px-4">
+          <span class="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded">${escapeHtml(g.item_type)}</span>
+          ${g.item_title && g.item_title !== g.item_type ? `<div class="text-xs text-slate-600 mt-1">${escapeHtml(g.item_title)}</div>` : ''}
+        </td>
         <td class="py-3 px-4 font-bold text-base ${g.score >= 5 ? 'text-green-600' : 'text-red-600'}">${g.score}</td>
         <td class="py-3 px-4 text-slate-500 text-xs">${escapeHtml(g.feedback || 'Tự động chấm')}</td>
         <td class="py-3 px-4 text-slate-400 text-xs">${new Date(g.graded_at).toLocaleString('vi-VN')}</td>
@@ -1473,14 +1479,18 @@ async function openForumThreadModal(postId) {
   const { res, data: post } = await apiFetch(`/forum/posts/${postId}`);
   if (!res.ok) return showToast('Không thể tải chi tiết bài viết', true);
 
+  const canDelete = currentUser && (post.author_id === currentUser.id || currentUser.role === 'LECTURER' || currentUser.role === 'ADMIN');
   openModal(
     post.title,
     `
     <div class="space-y-4">
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
-        <div class="flex items-center justify-between text-xs text-slate-500">
+        <div class="flex items-center justify-between text-xs text-slate-500 gap-2">
           <span class="font-bold text-slate-800">${escapeHtml(post.author_name)} (${escapeHtml(post.author_role)})</span>
-          <span>${new Date(post.created_at).toLocaleString('vi-VN')}</span>
+          <div class="flex items-center space-x-3">
+            <span>${new Date(post.created_at).toLocaleString('vi-VN')}</span>
+            ${canDelete ? `<button onclick="deleteForumPost('${escapeHtml(postId)}')" class="text-red-600 hover:text-red-800 font-semibold"><i class="fa-solid fa-trash-can mr-1"></i>Xóa bài</button>` : ''}
+          </div>
         </div>
         <p class="text-sm text-slate-800 whitespace-pre-line">${escapeHtml(post.content)}</p>
       </div>
@@ -1526,6 +1536,14 @@ async function submitForumComment(e, postId) {
   if (!res.ok) return showToast(data.error, true);
   await openForumThreadModal(postId);
   loadForum();
+}
+
+async function deleteForumPost(postId) {
+  const { res, data } = await apiFetch(`/forum/posts/${postId}`, { method: 'DELETE' });
+  if (!res.ok) return showToast(data.error || 'Không thể xóa chủ đề', true);
+  closeModal();
+  loadForum();
+  showToast('Đã xóa chủ đề thảo luận');
 }
 
 // ==================== TAB 6: NOTIFICATIONS ====================

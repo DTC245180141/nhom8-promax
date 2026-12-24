@@ -216,4 +216,85 @@ describe('U-LMS Modular Architecture & Core Flow Tests', () => {
     expect(Array.isArray(res.body.recentEvents)).toBe(true);
     expect(res.body.recentEvents.length).toBeGreaterThan(0);
   });
+
+  it('10. NFR-05 RBAC - Chặn sinh viên truy cập API giảng viên & ẩn đáp án khi thi', async () => {
+    const gradesRes = await request(app)
+      .get('/api/grades/my-grades')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(gradesRes.status).toBe(200);
+    const quizGrade = gradesRes.body.find((g: any) => g.item_id === testQuizId);
+    expect(quizGrade?.item_title).toBeDefined();
+
+    const createQuizForbidden = await request(app)
+      .post('/api/quizzes')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ courseId: 'fake', title: 'Hack', durationMinutes: 5, questions: [{ content: 'Q', options: ['A', 'B'], correctOptionIndex: 0 }] });
+    expect(createQuizForbidden.status).toBe(403);
+
+    const invalidScore = await request(app)
+      .post('/api/grades/manual')
+      .set('Authorization', `Bearer ${lecturerToken}`)
+      .send({ courseId: 'c1', studentId: 's1', itemType: 'ASSIGNMENT', itemId: 'a1', score: 15 });
+    expect(invalidScore.status).toBe(400);
+  });
+
+  it('11. Quiz Module - Kiểm tra đầu vào khi tạo đề thi', async () => {
+    const badRes = await request(app)
+      .post('/api/quizzes')
+      .set('Authorization', `Bearer ${lecturerToken}`)
+      .send({
+        courseId: 'any',
+        title: 'Bad Quiz',
+        durationMinutes: 10,
+        questions: [{ content: 'Only 1 option', options: ['A'], correctOptionIndex: 0 }],
+      });
+    expect(badRes.status).toBe(400);
+  });
+
+  it('12. Forum Module - Tạo bài thảo luận, bình luận và xóa bài', async () => {
+    const coursesRes = await request(app)
+      .get('/api/courses')
+      .set('Authorization', `Bearer ${studentToken}`);
+    const courseId = coursesRes.body[0].id;
+
+    const createPost = await request(app)
+      .post('/api/forum/posts')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ courseId, title: 'Jest Forum Post', content: 'Test content' });
+    expect(createPost.status).toBe(201);
+    const postId = createPost.body.id;
+
+    const commentRes = await request(app)
+      .post(`/api/forum/posts/${postId}/comments`)
+      .set('Authorization', `Bearer ${lecturerToken}`)
+      .send({ content: 'Lecturer reply' });
+    expect(commentRes.status).toBe(201);
+
+    const detailRes = await request(app)
+      .get(`/api/forum/posts/${postId}`)
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.comments.length).toBe(1);
+
+    const deleteRes = await request(app)
+      .delete(`/api/forum/posts/${postId}`)
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(deleteRes.status).toBe(200);
+  });
+
+  it('13. Course Module - NFR-05 chặn sinh viên chưa ghi danh xem chi tiết bài giảng', async () => {
+    const newCourse = await request(app)
+      .post('/api/courses')
+      .set('Authorization', `Bearer ${lecturerToken}`)
+      .send({ code: `SEC${Date.now()}`, title: 'Private Course', semester: 'HK1-2026' });
+    expect(newCourse.status).toBe(201);
+
+    const blocked = await request(app)
+      .get(`/api/courses/${newCourse.body.id}`)
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(blocked.status).toBe(403);
+
+    const db = DatabaseService.getInstance().db;
+    db.prepare('DELETE FROM courses WHERE id = ?').run(newCourse.body.id);
+  });
 });

@@ -31,9 +31,27 @@ router.get('/course/:courseId', authMiddleware, (req: AuthenticatedRequest, res:
 // Giảng viên tạo đề kiểm tra và câu hỏi
 router.post('/', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
   const { courseId, title, durationMinutes, questions } = req.body;
-  if (!courseId || !title || !durationMinutes || !Array.isArray(questions)) {
+  if (!courseId || !title || !durationMinutes || !Array.isArray(questions) || questions.length === 0) {
     res.status(400).json({ error: 'Thiếu thông tin bài kiểm tra hoặc danh sách câu hỏi' });
     return;
+  }
+
+  if (!Number.isFinite(Number(durationMinutes)) || Number(durationMinutes) <= 0) {
+    res.status(400).json({ error: 'Thời lượng làm bài phải lớn hơn 0 phút' });
+    return;
+  }
+
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i];
+    if (!q?.content || !Array.isArray(q.options) || q.options.length < 2) {
+      res.status(400).json({ error: `Câu hỏi ${i + 1} phải có nội dung và ít nhất 2 lựa chọn` });
+      return;
+    }
+    const idx = Number(q.correctOptionIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= q.options.length) {
+      res.status(400).json({ error: `Chỉ số đáp án đúng của câu hỏi ${i + 1} không hợp lệ` });
+      return;
+    }
   }
 
   const quizId = uuidv4();

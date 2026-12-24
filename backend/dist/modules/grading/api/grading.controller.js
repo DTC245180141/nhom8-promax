@@ -40,9 +40,14 @@ eventBus.subscribe('QuizSubmitted', (event) => {
 router.get('/my-grades', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('STUDENT'), (req, res) => {
     const studentId = req.user.id;
     const stmt = db.prepare(`
-    SELECT g.*, c.code as course_code, c.title as course_title
+    SELECT g.*,
+           c.code as course_code,
+           c.title as course_title,
+           COALESCE(q.title, a.title, g.item_type) as item_title
     FROM grades g
     JOIN courses c ON g.course_id = c.id
+    LEFT JOIN quizzes q ON g.item_type = 'QUIZ' AND g.item_id = q.id
+    LEFT JOIN assignments a ON g.item_type = 'ASSIGNMENT' AND g.item_id = a.id
     WHERE g.student_id = ?
     ORDER BY g.graded_at DESC
   `);
@@ -52,10 +57,17 @@ router.get('/my-grades', auth_middleware_1.authMiddleware, (0, auth_middleware_1
 router.get('/course/:courseId', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('LECTURER', 'ADMIN'), (req, res) => {
     const courseId = req.params.courseId;
     const stmt = db.prepare(`
-    SELECT g.*, u.name as student_name, u.code as student_code, c.code as course_code, c.title as course_title
+    SELECT g.*,
+           u.name as student_name,
+           u.code as student_code,
+           c.code as course_code,
+           c.title as course_title,
+           COALESCE(q.title, a.title, g.item_type) as item_title
     FROM grades g
     JOIN users u ON g.student_id = u.id
     JOIN courses c ON g.course_id = c.id
+    LEFT JOIN quizzes q ON g.item_type = 'QUIZ' AND g.item_id = q.id
+    LEFT JOIN assignments a ON g.item_type = 'ASSIGNMENT' AND g.item_id = a.id
     WHERE g.course_id = ?
     ORDER BY u.code ASC, g.graded_at DESC
   `);
@@ -68,12 +80,21 @@ router.post('/manual', auth_middleware_1.authMiddleware, (0, auth_middleware_1.r
         res.status(400).json({ error: 'Thiếu thông tin chấm điểm' });
         return;
     }
+    if (itemType !== 'QUIZ' && itemType !== 'ASSIGNMENT') {
+        res.status(400).json({ error: 'Loại đầu điểm không hợp lệ (chỉ chấp nhận QUIZ hoặc ASSIGNMENT)' });
+        return;
+    }
+    const numericScore = Number(score);
+    if (!Number.isFinite(numericScore) || numericScore < 0 || numericScore > 10) {
+        res.status(400).json({ error: 'Điểm số phải nằm trong khoảng từ 0 đến 10' });
+        return;
+    }
     const now = new Date().toISOString();
     const existingStmt = db.prepare('SELECT id FROM grades WHERE student_id = ? AND item_type = ? AND item_id = ?');
     const existing = existingStmt.get(studentId, itemType, itemId);
     if (existing) {
         const updateStmt = db.prepare('UPDATE grades SET score = ?, feedback = ?, graded_at = ? WHERE id = ?');
-        updateStmt.run(score, feedback || '', now, existing.id);
+        updateStmt.run(numericScore, feedback || '', now, existing.id);
         res.json({ message: 'Cập nhật điểm thành công', gradeId: existing.id });
     }
     else {
@@ -82,7 +103,7 @@ router.post('/manual', auth_middleware_1.authMiddleware, (0, auth_middleware_1.r
       INSERT INTO grades (id, course_id, student_id, item_type, item_id, score, feedback, graded_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
-        insertStmt.run(id, courseId, studentId, itemType, itemId, score, feedback || '', now);
+        insertStmt.run(id, courseId, studentId, itemType, itemId, numericScore, feedback || '', now);
         res.status(201).json({ message: 'Nhập điểm thành công', gradeId: id });
     }
 });
