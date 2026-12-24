@@ -7,6 +7,10 @@ exports.JWT_SECRET = void 0;
 exports.authMiddleware = authMiddleware;
 exports.requireRole = requireRole;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const isProduction = process.env.NODE_ENV === 'production';
+if (isProduction && !process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET environment variable must be set in production');
+}
 exports.JWT_SECRET = process.env.JWT_SECRET || 'ulms_super_secret_jwt_key_2026';
 function authMiddleware(req, res, next) {
     const authHeader = req.headers.authorization;

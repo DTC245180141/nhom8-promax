@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { DatabaseService } from '../../../shared/database/database.service';
 import { authMiddleware, AuthenticatedRequest, requireRole } from '../../../shared/middleware/auth.middleware';
+import { recordAudit } from '../../../shared/audit/audit.service';
 
 const router = Router();
 const db = DatabaseService.getInstance().db;
@@ -63,6 +64,7 @@ router.post('/', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: Authent
   stmt.run(id, code, title, lecturerId, semester || 'HK1-2026', createdAt);
 
   res.status(201).json({ id, code, title, lecturerId, semester, createdAt });
+  recordAudit(req.user!.id, 'CREATE_COURSE', 'COURSE', { courseId: id, code });
 });
 
 router.patch('/:id', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
@@ -106,11 +108,13 @@ router.delete('/:id', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: Au
       'DELETE FROM quizzes WHERE course_id = ?',
       'DELETE FROM grades WHERE course_id = ?',
       'DELETE FROM lectures WHERE course_id = ?',
+      'DELETE FROM forum_comments WHERE post_id IN (SELECT id FROM forum_posts WHERE course_id = ?)',
       'DELETE FROM forum_posts WHERE course_id = ?',
       'DELETE FROM enrollments WHERE course_id = ?',
       'DELETE FROM courses WHERE id = ?',
     ]) db.prepare(sql).run(courseId);
     db.exec('COMMIT');
+    recordAudit(req.user!.id, 'DELETE_COURSE', 'COURSE', { courseId });
     res.json({ message: 'Đã xóa lớp học phần' });
   } catch (err: any) {
     db.exec('ROLLBACK');
@@ -147,7 +151,16 @@ router.get('/:id', authMiddleware, (req: AuthenticatedRequest, res: Response) =>
 
 // Giảng viên thêm bài giảng
 router.post('/:id/lectures', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
-  const courseId = req.params.id;
+  const courseId = String(req.params.id);
+  const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId) as any;
+  if (!course) {
+    res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+    return;
+  }
+  if (req.user!.role === 'LECTURER' && course.lecturer_id !== req.user!.id) {
+    res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+    return;
+  }
   const { title, content, fileUrl } = req.body;
   if (!title) {
     res.status(400).json({ error: 'Thiếu tiêu đề bài giảng' });
@@ -158,24 +171,45 @@ router.post('/:id/lectures', authMiddleware, requireRole('LECTURER', 'ADMIN'), (
 
   const stmt = db.prepare('INSERT INTO lectures (id, course_id, title, content, file_url, created_at) VALUES (?, ?, ?, ?, ?, ?)');
   stmt.run(id, courseId, title, content || '', fileUrl || null, createdAt);
+  recordAudit(req.user!.id, 'CREATE_LECTURE', 'LECTURE', { courseId, lectureId: id });
 
   res.status(201).json({ id, courseId, title, content, fileUrl, createdAt });
 });
 
 // Giảng viên xóa bài giảng
 router.delete('/:id/lectures/:lectureId', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
-  const { id: courseId, lectureId } = req.params;
+  const courseId = String(req.params.id);
+  const lectureId = String(req.params.lectureId);
+  const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId) as any;
+  if (!course) {
+    res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+    return;
+  }
+  if (req.user!.role === 'LECTURER' && course.lecturer_id !== req.user!.id) {
+    res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+    return;
+  }
   const info = db.prepare('DELETE FROM lectures WHERE id = ? AND course_id = ?').run(lectureId, courseId);
   if (info.changes === 0) {
     res.status(404).json({ error: 'Không tìm thấy bài giảng để xóa' });
     return;
   }
+  recordAudit(req.user!.id, 'DELETE_LECTURE', 'LECTURE', { courseId, lectureId });
   res.json({ message: 'Đã xóa bài giảng' });
 });
 
 // Giảng viên / Admin xem danh sách sinh viên trong lớp học phần
 router.get('/:id/students', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
-  const courseId = req.params.id;
+  const courseId = String(req.params.id);
+  const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId) as any;
+  if (!course) {
+    res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+    return;
+  }
+  if (req.user!.role === 'LECTURER' && course.lecturer_id !== req.user!.id) {
+    res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+    return;
+  }
   const students = db.prepare(`
     SELECT u.id, u.code, u.name, u.email, u.department, e.enrolled_at
     FROM enrollments e
@@ -208,9 +242,13 @@ router.post('/:id/enroll', authMiddleware, requireRole('STUDENT', 'LECTURER', 'A
     }
   }
 
-  const course = db.prepare('SELECT id FROM courses WHERE id = ?').get(courseId);
+  const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId) as any;
   if (!course) {
     res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+    return;
+  }
+  if (req.user!.role === 'LECTURER' && course.lecturer_id !== req.user!.id) {
+    res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
     return;
   }
 

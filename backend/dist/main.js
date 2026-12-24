@@ -52,6 +52,9 @@ function createApp() {
                 'grading',
                 'forum',
                 'notification',
+                'admin',
+                'ai',
+                'search',
             ],
             counts: {
                 users: countOf('users'),
@@ -65,6 +68,8 @@ function createApp() {
                 forumPosts: countOf('forum_posts'),
                 notifications: countOf('notifications'),
                 idempotencyKeys: countOf('idempotency_keys'),
+                auditLogs: countOf('audit_logs'),
+                passwordResetTokens: countOf('password_reset_tokens'),
             },
             recentEvents: event_bus_1.InMemoryEventBus.getInstance().getRecentEvents(),
         });

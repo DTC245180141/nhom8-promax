@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { DatabaseService } from '../../../shared/database/database.service';
 import { authMiddleware, AuthenticatedRequest, requireRole } from '../../../shared/middleware/auth.middleware';
 import { InMemoryEventBus } from '../../../shared/events/event-bus';
+import { recordAudit } from '../../../shared/audit/audit.service';
 
 const router = Router();
 const db = DatabaseService.getInstance().db;
@@ -10,7 +11,14 @@ const eventBus = InMemoryEventBus.getInstance();
 
 // Lấy danh sách bài tập theo khóa học
 router.get('/course/:courseId', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
-  const courseId = req.params.courseId;
+  const courseId = String(req.params.courseId);
+  if (req.user!.role === 'STUDENT') {
+    const enrolled = db.prepare('SELECT id FROM enrollments WHERE course_id = ? AND student_id = ?').get(courseId, req.user!.id);
+    if (!enrolled) {
+      res.status(403).json({ error: 'Forbidden: Bạn chưa ghi danh lớp học phần này' });
+      return;
+    }
+  }
   const stmt = db.prepare('SELECT * FROM assignments WHERE course_id = ? ORDER BY deadline ASC');
   const assignments = stmt.all(courseId) as any[];
 
@@ -35,11 +43,21 @@ router.post('/', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: Authent
     res.status(400).json({ error: 'Thiếu thông tin bài tập' });
     return;
   }
+  const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId) as any;
+  if (!course) {
+    res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+    return;
+  }
+  if (req.user!.role === 'LECTURER' && course.lecturer_id !== req.user!.id) {
+    res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+    return;
+  }
   const id = uuidv4();
   const createdAt = new Date().toISOString();
 
   const stmt = db.prepare('INSERT INTO assignments (id, course_id, title, description, deadline, created_at) VALUES (?, ?, ?, ?, ?, ?)');
   stmt.run(id, courseId, title, description || '', deadline, createdAt);
+  recordAudit(req.user!.id, 'CREATE_ASSIGNMENT', 'ASSIGNMENT', { courseId, assignmentId: id });
 
   // Bắn Domain Event thông báo bài tập mới
   eventBus.publish({
@@ -68,6 +86,17 @@ router.post('/:id/submit', authMiddleware, requireRole('STUDENT'), (req: Authent
       res.status(saved.response_status).json({ ...parsedBody, idempotentReplay: true });
       return;
     }
+  }
+
+  const assignment = db.prepare('SELECT id, course_id FROM assignments WHERE id = ?').get(assignmentId) as any;
+  if (!assignment) {
+    res.status(404).json({ error: 'Không tìm thấy bài tập' });
+    return;
+  }
+  const enrolled = db.prepare('SELECT id FROM enrollments WHERE course_id = ? AND student_id = ?').get(assignment.course_id, studentId);
+  if (!enrolled) {
+    res.status(403).json({ error: 'Forbidden: Bạn chưa ghi danh lớp học phần này' });
+    return;
   }
 
   const now = new Date().toISOString();
@@ -151,7 +180,16 @@ router.post('/:id/submit', authMiddleware, requireRole('STUDENT'), (req: Authent
 
 // Giảng viên xem danh sách bài nộp của sinh viên
 router.get('/:id/submissions', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
-  const assignmentId = req.params.id;
+  const assignmentId = String(req.params.id);
+  const assignment = db.prepare('SELECT a.id, c.lecturer_id FROM assignments a JOIN courses c ON c.id = a.course_id WHERE a.id = ?').get(assignmentId) as any;
+  if (!assignment) {
+    res.status(404).json({ error: 'Không tìm thấy bài tập' });
+    return;
+  }
+  if (req.user!.role === 'LECTURER' && assignment.lecturer_id !== req.user!.id) {
+    res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+    return;
+  }
   const stmt = db.prepare(`
     SELECT s.*, u.name as student_name, u.code as student_code
     FROM submissions s

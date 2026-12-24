@@ -6,12 +6,20 @@ const uuid_1 = require("uuid");
 const database_service_1 = require("../../../shared/database/database.service");
 const auth_middleware_1 = require("../../../shared/middleware/auth.middleware");
 const event_bus_1 = require("../../../shared/events/event-bus");
+const audit_service_1 = require("../../../shared/audit/audit.service");
 const router = (0, express_1.Router)();
 const db = database_service_1.DatabaseService.getInstance().db;
 const eventBus = event_bus_1.InMemoryEventBus.getInstance();
 // Lấy danh sách bài tập theo khóa học
 router.get('/course/:courseId', auth_middleware_1.authMiddleware, (req, res) => {
-    const courseId = req.params.courseId;
+    const courseId = String(req.params.courseId);
+    if (req.user.role === 'STUDENT') {
+        const enrolled = db.prepare('SELECT id FROM enrollments WHERE course_id = ? AND student_id = ?').get(courseId, req.user.id);
+        if (!enrolled) {
+            res.status(403).json({ error: 'Forbidden: Bạn chưa ghi danh lớp học phần này' });
+            return;
+        }
+    }
     const stmt = db.prepare('SELECT * FROM assignments WHERE course_id = ? ORDER BY deadline ASC');
     const assignments = stmt.all(courseId);
     // Nếu là sinh viên, lấy kèm trạng thái nộp bài cá nhân
@@ -33,10 +41,20 @@ router.post('/', auth_middleware_1.authMiddleware, (0, auth_middleware_1.require
         res.status(400).json({ error: 'Thiếu thông tin bài tập' });
         return;
     }
+    const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId);
+    if (!course) {
+        res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+        return;
+    }
+    if (req.user.role === 'LECTURER' && course.lecturer_id !== req.user.id) {
+        res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+        return;
+    }
     const id = (0, uuid_1.v4)();
     const createdAt = new Date().toISOString();
     const stmt = db.prepare('INSERT INTO assignments (id, course_id, title, description, deadline, created_at) VALUES (?, ?, ?, ?, ?, ?)');
     stmt.run(id, courseId, title, description || '', deadline, createdAt);
+    (0, audit_service_1.recordAudit)(req.user.id, 'CREATE_ASSIGNMENT', 'ASSIGNMENT', { courseId, assignmentId: id });
     // Bắn Domain Event thông báo bài tập mới
     eventBus.publish({
         eventName: 'AssignmentCreated',
@@ -61,6 +79,16 @@ router.post('/:id/submit', auth_middleware_1.authMiddleware, (0, auth_middleware
             res.status(saved.response_status).json({ ...parsedBody, idempotentReplay: true });
             return;
         }
+    }
+    const assignment = db.prepare('SELECT id, course_id FROM assignments WHERE id = ?').get(assignmentId);
+    if (!assignment) {
+        res.status(404).json({ error: 'Không tìm thấy bài tập' });
+        return;
+    }
+    const enrolled = db.prepare('SELECT id FROM enrollments WHERE course_id = ? AND student_id = ?').get(assignment.course_id, studentId);
+    if (!enrolled) {
+        res.status(403).json({ error: 'Forbidden: Bạn chưa ghi danh lớp học phần này' });
+        return;
     }
     const now = new Date().toISOString();
     const existingStmt = db.prepare('SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?');
@@ -138,7 +166,16 @@ router.post('/:id/submit', auth_middleware_1.authMiddleware, (0, auth_middleware
 });
 // Giảng viên xem danh sách bài nộp của sinh viên
 router.get('/:id/submissions', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('LECTURER', 'ADMIN'), (req, res) => {
-    const assignmentId = req.params.id;
+    const assignmentId = String(req.params.id);
+    const assignment = db.prepare('SELECT a.id, c.lecturer_id FROM assignments a JOIN courses c ON c.id = a.course_id WHERE a.id = ?').get(assignmentId);
+    if (!assignment) {
+        res.status(404).json({ error: 'Không tìm thấy bài tập' });
+        return;
+    }
+    if (req.user.role === 'LECTURER' && assignment.lecturer_id !== req.user.id) {
+        res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+        return;
+    }
     const stmt = db.prepare(`
     SELECT s.*, u.name as student_name, u.code as student_code
     FROM submissions s

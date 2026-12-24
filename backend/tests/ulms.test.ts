@@ -297,4 +297,112 @@ describe('U-LMS Modular Architecture & Core Flow Tests', () => {
     const db = DatabaseService.getInstance().db;
     db.prepare('DELETE FROM courses WHERE id = ?').run(newCourse.body.id);
   });
+
+  it('14. Security - Chặn tự đăng ký ADMIN & chặn sinh viên chưa ghi danh vào assignment/quiz/forum', async () => {
+    const fakeAdmin = await request(app).post('/api/auth/register').send({
+      code: `HACK${Date.now()}`,
+      name: 'Fake Admin',
+      email: `hack_${Date.now()}@ulms.edu.vn`,
+      password: 'password123',
+      role: 'ADMIN',
+      department: 'IT',
+    });
+    expect(fakeAdmin.status).toBe(403);
+
+    const newCourse = await request(app)
+      .post('/api/courses')
+      .set('Authorization', `Bearer ${lecturerToken}`)
+      .send({ code: `PRIV${Date.now()}`, title: 'Private Class', semester: 'HK1-2026' });
+    expect(newCourse.status).toBe(201);
+    const privCourseId = newCourse.body.id;
+
+    expect((await request(app).get(`/api/assignments/course/${privCourseId}`).set('Authorization', `Bearer ${studentToken}`)).status).toBe(403);
+    expect((await request(app).get(`/api/quizzes/course/${privCourseId}`).set('Authorization', `Bearer ${studentToken}`)).status).toBe(403);
+    expect((await request(app).get(`/api/forum/course/${privCourseId}`).set('Authorization', `Bearer ${studentToken}`)).status).toBe(403);
+
+    // Xóa khóa học kèm forum_comments (cascade)
+    const postRes = await request(app)
+      .post('/api/forum/posts')
+      .set('Authorization', `Bearer ${lecturerToken}`)
+      .send({ courseId: privCourseId, title: 'Cascade Test', content: 'Post' });
+    expect(postRes.status).toBe(201);
+    const cmtRes = await request(app)
+      .post(`/api/forum/posts/${postRes.body.id}/comments`)
+      .set('Authorization', `Bearer ${lecturerToken}`)
+      .send({ content: 'Reply' });
+    expect(cmtRes.status).toBe(201);
+
+    const delCourse = await request(app)
+      .delete(`/api/courses/${privCourseId}`)
+      .set('Authorization', `Bearer ${lecturerToken}`);
+    expect(delCourse.status).toBe(200);
+
+    const db = DatabaseService.getInstance().db;
+    const orphanComments = db.prepare('SELECT COUNT(*) as cnt FROM forum_comments WHERE id = ?').get(cmtRes.body.id) as any;
+    expect(orphanComments.cnt).toBe(0);
+  });
+
+  it('15. Modules mới - AI Study Plan, Search, Admin Activity & Backup', async () => {
+    const adminLogin = await request(app).post('/api/auth/login').send({
+      email: 'admin@ulms.edu.vn',
+      password: '123456',
+    });
+    expect(adminLogin.status).toBe(200);
+    const adminToken = adminLogin.body.token;
+
+    const aiRes = await request(app).get('/api/ai/study-plan').set('Authorization', `Bearer ${studentToken}`);
+    expect(aiRes.status).toBe(200);
+    expect(Array.isArray(aiRes.body.recommendations)).toBe(true);
+
+    const searchBad = await request(app).get('/api/search?q=a').set('Authorization', `Bearer ${studentToken}`);
+    expect(searchBad.status).toBe(400);
+
+    const searchOk = await request(app).get('/api/search?q=IT401').set('Authorization', `Bearer ${studentToken}`);
+    expect(searchOk.status).toBe(200);
+    expect(searchOk.body.results.length).toBeGreaterThan(0);
+
+    const activityForbidden = await request(app).get('/api/admin/activity').set('Authorization', `Bearer ${studentToken}`);
+    expect(activityForbidden.status).toBe(403);
+
+    const activityOk = await request(app).get('/api/admin/activity').set('Authorization', `Bearer ${adminToken}`);
+    expect(activityOk.status).toBe(200);
+    expect(Array.isArray(activityOk.body)).toBe(true);
+
+    const metricsRes = await request(app).get('/api/system/metrics').set('Authorization', `Bearer ${adminToken}`);
+    expect(metricsRes.status).toBe(200);
+    expect(metricsRes.body.boundedContexts).toHaveLength(10);
+    expect(metricsRes.body.counts.auditLogs).toBeDefined();
+  });
+
+  it('16. Identity - Forgot password & Reset password flow', async () => {
+    const email = `reset_${Date.now()}@ulms.edu.vn`;
+    const reg = await request(app).post('/api/auth/register').send({
+      code: `RS${Date.now()}`,
+      name: 'Reset User',
+      email,
+      password: 'oldpassword',
+      role: 'STUDENT',
+      department: 'CNTT',
+    });
+    expect(reg.status).toBe(201);
+    const userId = reg.body.user.id;
+
+    const forgot = await request(app).post('/api/auth/forgot-password').send({ email });
+    expect(forgot.status).toBe(200);
+    expect(forgot.body.resetToken).toBeDefined();
+
+    const reset = await request(app).post('/api/auth/reset-password').send({
+      token: forgot.body.resetToken,
+      newPassword: 'newpassword123',
+    });
+    expect(reset.status).toBe(200);
+
+    const loginNew = await request(app).post('/api/auth/login').send({ email, password: 'newpassword123' });
+    expect(loginNew.status).toBe(200);
+
+    const db = DatabaseService.getInstance().db;
+    db.prepare('DELETE FROM password_reset_tokens WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM audit_logs WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+  });
 });

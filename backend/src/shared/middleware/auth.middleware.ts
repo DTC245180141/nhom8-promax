@@ -1,6 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
+const isProduction = process.env.NODE_ENV === 'production';
+if (isProduction && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable must be set in production');
+}
 export const JWT_SECRET = process.env.JWT_SECRET || 'ulms_super_secret_jwt_key_2026';
 
 export interface AuthenticatedUser {

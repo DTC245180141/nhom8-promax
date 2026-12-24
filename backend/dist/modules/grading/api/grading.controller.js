@@ -6,6 +6,7 @@ const uuid_1 = require("uuid");
 const database_service_1 = require("../../../shared/database/database.service");
 const auth_middleware_1 = require("../../../shared/middleware/auth.middleware");
 const event_bus_1 = require("../../../shared/events/event-bus");
+const audit_service_1 = require("../../../shared/audit/audit.service");
 const router = (0, express_1.Router)();
 const db = database_service_1.DatabaseService.getInstance().db;
 const eventBus = event_bus_1.InMemoryEventBus.getInstance();
@@ -55,7 +56,16 @@ router.get('/my-grades', auth_middleware_1.authMiddleware, (0, auth_middleware_1
 });
 // Giảng viên xem toàn bộ bảng điểm của một lớp học phần
 router.get('/course/:courseId', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('LECTURER', 'ADMIN'), (req, res) => {
-    const courseId = req.params.courseId;
+    const courseId = String(req.params.courseId);
+    const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId);
+    if (!course) {
+        res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+        return;
+    }
+    if (req.user.role === 'LECTURER' && course.lecturer_id !== req.user.id) {
+        res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+        return;
+    }
     const stmt = db.prepare(`
     SELECT g.*,
            u.name as student_name,
@@ -89,12 +99,22 @@ router.post('/manual', auth_middleware_1.authMiddleware, (0, auth_middleware_1.r
         res.status(400).json({ error: 'Điểm số phải nằm trong khoảng từ 0 đến 10' });
         return;
     }
+    const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId);
+    if (!course) {
+        res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+        return;
+    }
+    if (req.user.role === 'LECTURER' && course.lecturer_id !== req.user.id) {
+        res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+        return;
+    }
     const now = new Date().toISOString();
     const existingStmt = db.prepare('SELECT id FROM grades WHERE student_id = ? AND item_type = ? AND item_id = ?');
     const existing = existingStmt.get(studentId, itemType, itemId);
     if (existing) {
         const updateStmt = db.prepare('UPDATE grades SET score = ?, feedback = ?, graded_at = ? WHERE id = ?');
         updateStmt.run(numericScore, feedback || '', now, existing.id);
+        (0, audit_service_1.recordAudit)(req.user.id, 'UPDATE_GRADE', 'GRADE', { gradeId: existing.id, studentId, itemType, itemId, score: numericScore });
         res.json({ message: 'Cập nhật điểm thành công', gradeId: existing.id });
     }
     else {
@@ -104,6 +124,7 @@ router.post('/manual', auth_middleware_1.authMiddleware, (0, auth_middleware_1.r
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
         insertStmt.run(id, courseId, studentId, itemType, itemId, numericScore, feedback || '', now);
+        (0, audit_service_1.recordAudit)(req.user.id, 'CREATE_GRADE', 'GRADE', { gradeId: id, studentId, itemType, itemId, score: numericScore });
         res.status(201).json({ message: 'Nhập điểm thành công', gradeId: id });
     }
 });

@@ -78,15 +78,29 @@ export class IdentityRepository {
   }
 
   public updateProfile(id: string, profile: { code: string; name: string; email: string; role: string; department: string; passwordHash?: string; avatarUrl?: string }): void {
+    const hasAvatar = profile.avatarUrl !== undefined;
+    const avatarValue = hasAvatar ? (profile.avatarUrl || null) : null;
     if (profile.passwordHash) {
-      this.db.prepare(`
-        UPDATE users SET code = ?, name = ?, email = ?, role = ?, department = ?, password_hash = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?
-      `).run(profile.code, profile.name, profile.email, profile.role, profile.department, profile.passwordHash, profile.avatarUrl || null, id);
+      if (hasAvatar) {
+        this.db.prepare(`
+          UPDATE users SET code = ?, name = ?, email = ?, role = ?, department = ?, password_hash = ?, avatar_url = ? WHERE id = ?
+        `).run(profile.code, profile.name, profile.email, profile.role, profile.department, profile.passwordHash, avatarValue, id);
+      } else {
+        this.db.prepare(`
+          UPDATE users SET code = ?, name = ?, email = ?, role = ?, department = ?, password_hash = ? WHERE id = ?
+        `).run(profile.code, profile.name, profile.email, profile.role, profile.department, profile.passwordHash, id);
+      }
       return;
     }
-    this.db.prepare(`
-      UPDATE users SET code = ?, name = ?, email = ?, role = ?, department = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?
-    `).run(profile.code, profile.name, profile.email, profile.role, profile.department, profile.avatarUrl || null, id);
+    if (hasAvatar) {
+      this.db.prepare(`
+        UPDATE users SET code = ?, name = ?, email = ?, role = ?, department = ?, avatar_url = ? WHERE id = ?
+      `).run(profile.code, profile.name, profile.email, profile.role, profile.department, avatarValue, id);
+    } else {
+      this.db.prepare(`
+        UPDATE users SET code = ?, name = ?, email = ?, role = ?, department = ? WHERE id = ?
+      `).run(profile.code, profile.name, profile.email, profile.role, profile.department, id);
+    }
   }
 
   public remove(id: string): void {

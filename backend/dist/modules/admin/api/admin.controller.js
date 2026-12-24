@@ -9,6 +9,7 @@ const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));
 const database_service_1 = require("../../../shared/database/database.service");
 const auth_middleware_1 = require("../../../shared/middleware/auth.middleware");
+const audit_service_1 = require("../../../shared/audit/audit.service");
 const router = (0, express_1.Router)();
 const db = database_service_1.DatabaseService.getInstance().db;
 router.get('/activity', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('ADMIN'), (req, res) => {
@@ -26,6 +27,7 @@ router.post('/backup', auth_middleware_1.authMiddleware, (0, auth_middleware_1.r
     const filename = `ulms-${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite`;
     const target = path_1.default.join(backupDir, filename);
     fs_1.default.copyFileSync(source, target);
+    (0, audit_service_1.recordAudit)(req.user.id, 'BACKUP_DATABASE', 'DATABASE', { filename, sizeBytes: fs_1.default.statSync(target).size });
     res.status(201).json({ message: 'Đã sao lưu database', filename, path: target, sizeBytes: fs_1.default.statSync(target).size });
 });
 exports.adminRouter = router;

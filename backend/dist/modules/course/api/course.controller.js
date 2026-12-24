@@ -5,6 +5,7 @@ const express_1 = require("express");
 const uuid_1 = require("uuid");
 const database_service_1 = require("../../../shared/database/database.service");
 const auth_middleware_1 = require("../../../shared/middleware/auth.middleware");
+const audit_service_1 = require("../../../shared/audit/audit.service");
 const router = (0, express_1.Router)();
 const db = database_service_1.DatabaseService.getInstance().db;
 // Lấy danh sách khóa học của người dùng
@@ -59,6 +60,7 @@ router.post('/', auth_middleware_1.authMiddleware, (0, auth_middleware_1.require
     const stmt = db.prepare('INSERT INTO courses (id, code, title, lecturer_id, semester, created_at) VALUES (?, ?, ?, ?, ?, ?)');
     stmt.run(id, code, title, lecturerId, semester || 'HK1-2026', createdAt);
     res.status(201).json({ id, code, title, lecturerId, semester, createdAt });
+    (0, audit_service_1.recordAudit)(req.user.id, 'CREATE_COURSE', 'COURSE', { courseId: id, code });
 });
 router.patch('/:id', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('LECTURER', 'ADMIN'), (req, res) => {
     const courseId = String(req.params.id);
@@ -100,12 +102,14 @@ router.delete('/:id', auth_middleware_1.authMiddleware, (0, auth_middleware_1.re
             'DELETE FROM quizzes WHERE course_id = ?',
             'DELETE FROM grades WHERE course_id = ?',
             'DELETE FROM lectures WHERE course_id = ?',
+            'DELETE FROM forum_comments WHERE post_id IN (SELECT id FROM forum_posts WHERE course_id = ?)',
             'DELETE FROM forum_posts WHERE course_id = ?',
             'DELETE FROM enrollments WHERE course_id = ?',
             'DELETE FROM courses WHERE id = ?',
         ])
             db.prepare(sql).run(courseId);
         db.exec('COMMIT');
+        (0, audit_service_1.recordAudit)(req.user.id, 'DELETE_COURSE', 'COURSE', { courseId });
         res.json({ message: 'Đã xóa lớp học phần' });
     }
     catch (err) {
@@ -138,7 +142,16 @@ router.get('/:id', auth_middleware_1.authMiddleware, (req, res) => {
 });
 // Giảng viên thêm bài giảng
 router.post('/:id/lectures', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('LECTURER', 'ADMIN'), (req, res) => {
-    const courseId = req.params.id;
+    const courseId = String(req.params.id);
+    const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId);
+    if (!course) {
+        res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+        return;
+    }
+    if (req.user.role === 'LECTURER' && course.lecturer_id !== req.user.id) {
+        res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+        return;
+    }
     const { title, content, fileUrl } = req.body;
     if (!title) {
         res.status(400).json({ error: 'Thiếu tiêu đề bài giảng' });
@@ -148,21 +161,42 @@ router.post('/:id/lectures', auth_middleware_1.authMiddleware, (0, auth_middlewa
     const createdAt = new Date().toISOString();
     const stmt = db.prepare('INSERT INTO lectures (id, course_id, title, content, file_url, created_at) VALUES (?, ?, ?, ?, ?, ?)');
     stmt.run(id, courseId, title, content || '', fileUrl || null, createdAt);
+    (0, audit_service_1.recordAudit)(req.user.id, 'CREATE_LECTURE', 'LECTURE', { courseId, lectureId: id });
     res.status(201).json({ id, courseId, title, content, fileUrl, createdAt });
 });
 // Giảng viên xóa bài giảng
 router.delete('/:id/lectures/:lectureId', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('LECTURER', 'ADMIN'), (req, res) => {
-    const { id: courseId, lectureId } = req.params;
+    const courseId = String(req.params.id);
+    const lectureId = String(req.params.lectureId);
+    const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId);
+    if (!course) {
+        res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+        return;
+    }
+    if (req.user.role === 'LECTURER' && course.lecturer_id !== req.user.id) {
+        res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+        return;
+    }
     const info = db.prepare('DELETE FROM lectures WHERE id = ? AND course_id = ?').run(lectureId, courseId);
     if (info.changes === 0) {
         res.status(404).json({ error: 'Không tìm thấy bài giảng để xóa' });
         return;
     }
+    (0, audit_service_1.recordAudit)(req.user.id, 'DELETE_LECTURE', 'LECTURE', { courseId, lectureId });
     res.json({ message: 'Đã xóa bài giảng' });
 });
 // Giảng viên / Admin xem danh sách sinh viên trong lớp học phần
 router.get('/:id/students', auth_middleware_1.authMiddleware, (0, auth_middleware_1.requireRole)('LECTURER', 'ADMIN'), (req, res) => {
-    const courseId = req.params.id;
+    const courseId = String(req.params.id);
+    const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId);
+    if (!course) {
+        res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+        return;
+    }
+    if (req.user.role === 'LECTURER' && course.lecturer_id !== req.user.id) {
+        res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+        return;
+    }
     const students = db.prepare(`
     SELECT u.id, u.code, u.name, u.email, u.department, e.enrolled_at
     FROM enrollments e
@@ -194,9 +228,13 @@ router.post('/:id/enroll', auth_middleware_1.authMiddleware, (0, auth_middleware
             return;
         }
     }
-    const course = db.prepare('SELECT id FROM courses WHERE id = ?').get(courseId);
+    const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId);
     if (!course) {
         res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+        return;
+    }
+    if (req.user.role === 'LECTURER' && course.lecturer_id !== req.user.id) {
+        res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
         return;
     }
     try {

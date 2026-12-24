@@ -70,7 +70,7 @@ Dựa trên bài toán tiến hóa kiến trúc theo quy mô của U-LMS (Giai �
 | **Ràng buộc ngân sách & thời gian** | Triển khai gọn trong 1 đơn vị chạy duy nhất giúp hoàn thành bản thí điểm trong khung thời gian một học kỳ với chi phí hạ tầng tối thiểu. |
 
 > **Phân biệt Kiến trúc mục tiêu và Prototype hiện tại:**
-> Báo cáo này mô tả **Kiến trúc mục tiêu** để đáp ứng đầy đủ các chỉ tiêu NFR/QAS cho quy mô 2.000 $\rightarrow$ 30.000 sinh viên. Trong **mã nguồn prototype hiện tại** (`backend/`), nhóm đã hiện thực cấu trúc Modular Monolith theo 7 thư mục phân hệ, `InMemoryEventBus` và cơ chế kiểm tra `version` khi nộp bài; tuy nhiên phần lớn phân hệ mới triển khai lớp `api/` controller truy cập trực tiếp `DatabaseService` (SQLite), mới chỉ có `identity` tách đủ 4 lớp `api/`, `application/`, `domain/`, `infrastructure/`. Việc hoàn thiện 4 lớp cho 6 phân hệ còn lại cùng Redis/Idempotency Key là lộ trình tiếp theo từ prototype lên sản phẩm hoàn chỉnh.
+> Báo cáo này mô tả **Kiến trúc mục tiêu** để đáp ứng đầy đủ các chỉ tiêu NFR/QAS cho quy mô 2.000 $\rightarrow$ 30.000 sinh viên. Trong **mã nguồn prototype hiện tại** (`backend/`), nhóm đã hiện thực cấu trúc Modular Monolith gồm **10 phân hệ** (7 Bounded Contexts cốt lõi: `identity`, `course`, `assignment`, `quiz`, `grading`, `forum`, `notification` và 3 phân hệ mở rộng: `admin`, `ai`, `search`), `InMemoryEventBus`, **Idempotency Key** (`idempotency_keys`), **lưu nháp bài thi** (`PUT /api/quizzes/:id/draft`), **Audit Log** (`audit_logs`), **khôi phục mật khẩu** (`password_reset_tokens`), cơ chế kiểm tra `version` khi nộp bài và đóng gói bằng `Dockerfile` / `docker-compose.yml`. Tuy nhiên phần lớn phân hệ vẫn triển khai tại lớp `api/` controller truy cập `DatabaseService` (SQLite); mới chỉ có `identity` tách đủ 4 lớp `api/`, `application/`, `domain/`, `infrastructure/`. Việc hoàn thiện 4 lớp cho các phân hệ còn lại và nâng cấp Redis/PostgreSQL là lộ trình tiếp theo lên sản phẩm hoàn chỉnh.
 
 ---
 
@@ -437,7 +437,7 @@ sequenceDiagram
 | **Auth & RBAC Middleware** | **Đã có:** `authMiddleware`, `requireRole('STUDENT')` dùng JWT (`auth.middleware.ts`). | Bổ sung Refresh Token, tích hợp SSO trường và Rate Limiting tại Nginx. |
 | **Ẩn đáp án & Optimistic Locking (`version`)** | **Đã có:** `quiz.controller.ts` ẩn `correct_option_index`, cập nhật `WHERE id = ? AND version = ?`, trả HTTP 400/409 khi nộp trùng. Đã có test gửi 2 request song song trong `backend/tests/ulms.test.ts` (1 request `200`, 1 request `400`). | Giữ nguyên logic nghiệp vụ; chuyển SQL sang lớp `infrastructure/` trên PostgreSQL. |
 | **Event Bus & Đồng bộ Grading / Notification** | **Đã có:** `InMemoryEventBus` phát `QuizSubmitted`; `grading.controller.ts` và `notification.controller.ts` đã đăng ký `subscribe('QuizSubmitted')` hoạt động thực tế. | Nâng cấp lên **Outbox Pattern + RabbitMQ/Redis Streams** khi tách `Quiz` thành microservice riêng ở Giai đoạn 2. |
-| **Redis (Idempotency Key & Draft Cache)** | **Chưa có trong prototype:** Đã thể hiện rõ ranh giới thiết kế tại mục tiêu (Bước 11–14 của sơ đồ). | Triển khai Redis Cluster để lưu nháp 15s/lần và xử lý Idempotent Retry ở tải 5.000 CCU. |
+| **Idempotency Key & Draft Save** | **Đã có (mức SQLite):** Lưu `idempotency_keys` (hỗ trợ header `X-Idempotency-Key` cho `assignment` & `quiz` submit) và lưu nháp định kỳ qua `PUT /api/quizzes/:id/draft`. | Triển khai Redis Cluster để lưu nháp 15s/lần và xử lý Idempotent Retry ở tải 5.000 CCU. |
 
 ---
 

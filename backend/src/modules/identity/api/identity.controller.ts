@@ -1,8 +1,9 @@
 import { Router, Request, Response } from 'express';
 import { IdentityService } from '../application/identity.service';
 import { IdentityRepository } from '../infrastructure/identity.repository';
-import { authMiddleware, AuthenticatedRequest, requireRole } from '../../../shared/middleware/auth.middleware';
+import { authMiddleware, AuthenticatedRequest, JWT_SECRET, requireRole } from '../../../shared/middleware/auth.middleware';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import { recordAudit } from '../../../shared/audit/audit.service';
 
@@ -16,6 +17,28 @@ router.post('/register', async (req: Request, res: Response) => {
     if (!code || !name || !email || !password || !role) {
       res.status(400).json({ error: 'Vui lòng cung cấp đầy đủ thông tin' });
       return;
+    }
+    if (!['STUDENT', 'LECTURER', 'ADMIN'].includes(role)) {
+      res.status(400).json({ error: 'Vai trò không hợp lệ' });
+      return;
+    }
+    // NFR-05: Chỉ Admin đã xác thực mới được tạo tài khoản LECTURER hoặc ADMIN
+    if (role !== 'STUDENT') {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        res.status(403).json({ error: 'Forbidden: Tự đăng ký chỉ hỗ trợ vai trò STUDENT' });
+        return;
+      }
+      try {
+        const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET) as { role?: string };
+        if (decoded.role !== 'ADMIN') {
+          res.status(403).json({ error: 'Forbidden: Chỉ Admin mới có quyền tạo tài khoản giảng viên/quản trị' });
+          return;
+        }
+      } catch {
+        res.status(401).json({ error: 'Unauthorized: Token không hợp lệ hoặc đã hết hạn' });
+        return;
+      }
     }
     const result = await service.register(code, name, email, password, role, department || 'Khoa CNTT');
     recordAudit(result.user.id, 'REGISTER', 'USER', { email, role });
@@ -54,6 +77,10 @@ router.post('/forgot-password', (req: Request, res: Response) => {
   const db = (repo as any).db;
   db.prepare('INSERT INTO password_reset_tokens (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)').run(token, user.id, expires.toISOString(), now.toISOString());
   // Demo local trả token để người dùng có thể hoàn tất luồng; production sẽ gửi qua email.
+  if (process.env.NODE_ENV === 'production') {
+    res.json({ message: 'Nếu email tồn tại, hướng dẫn khôi phục đã được tạo.' });
+    return;
+  }
   res.json({ message: 'Đã tạo mã khôi phục. Mã có hiệu lực 15 phút.', resetToken: token, expiresAt: expires.toISOString() });
 });
 
@@ -105,7 +132,14 @@ router.patch('/profile', authMiddleware, (req: AuthenticatedRequest, res: Respon
       res.status(400).json({ error: 'Họ tên, email và khoa/đơn vị là bắt buộc' });
       return;
     }
-    repo.updateProfile(user.id, { code: user.code, name, email, role: user.role, department, avatarUrl: avatarUrl || '' });
+    repo.updateProfile(user.id, {
+      code: user.code,
+      name,
+      email,
+      role: user.role,
+      department,
+      avatarUrl: avatarUrl === undefined ? undefined : String(avatarUrl || '').trim(),
+    });
     const updated = repo.findById(user.id)!;
     recordAudit(user.id, 'UPDATE_PROFILE', 'USER');
     res.json({ token: service.generateToken(updated), user: service.sanitize(updated) });

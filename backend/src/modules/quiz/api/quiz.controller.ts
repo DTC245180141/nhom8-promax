@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { DatabaseService } from '../../../shared/database/database.service';
 import { authMiddleware, AuthenticatedRequest, requireRole } from '../../../shared/middleware/auth.middleware';
 import { InMemoryEventBus } from '../../../shared/events/event-bus';
+import { recordAudit } from '../../../shared/audit/audit.service';
 
 const router = Router();
 const db = DatabaseService.getInstance().db;
@@ -10,7 +11,14 @@ const eventBus = InMemoryEventBus.getInstance();
 
 // Lấy danh sách bài kiểm tra theo khóa học
 router.get('/course/:courseId', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
-  const courseId = req.params.courseId;
+  const courseId = String(req.params.courseId);
+  if (req.user!.role === 'STUDENT') {
+    const enrolled = db.prepare('SELECT id FROM enrollments WHERE course_id = ? AND student_id = ?').get(courseId, req.user!.id);
+    if (!enrolled) {
+      res.status(403).json({ error: 'Forbidden: Bạn chưa ghi danh lớp học phần này' });
+      return;
+    }
+  }
   const stmt = db.prepare('SELECT id, course_id, title, duration_minutes, is_published, created_at FROM quizzes WHERE course_id = ?');
   const quizzes = stmt.all(courseId) as any[];
 
@@ -54,6 +62,16 @@ router.post('/', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: Authent
     }
   }
 
+  const course = db.prepare('SELECT id, lecturer_id FROM courses WHERE id = ?').get(courseId) as any;
+  if (!course) {
+    res.status(404).json({ error: 'Không tìm thấy lớp học phần' });
+    return;
+  }
+  if (req.user!.role === 'LECTURER' && course.lecturer_id !== req.user!.id) {
+    res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+    return;
+  }
+
   const quizId = uuidv4();
   const createdAt = new Date().toISOString();
 
@@ -73,6 +91,7 @@ router.post('/', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: Authent
     }
 
     db.exec('COMMIT;');
+    recordAudit(req.user!.id, 'CREATE_QUIZ', 'QUIZ', { courseId, quizId });
 
     res.status(201).json({ id: quizId, courseId, title, durationMinutes, questionCount: questions.length, createdAt });
   } catch (error: any) {
@@ -90,6 +109,11 @@ router.get('/:id/take', authMiddleware, requireRole('STUDENT'), (req: Authentica
   const quiz = quizStmt.get(quizId) as any;
   if (!quiz) {
     res.status(404).json({ error: 'Không tìm thấy bài kiểm tra' });
+    return;
+  }
+  const enrolled = db.prepare('SELECT id FROM enrollments WHERE course_id = ? AND student_id = ?').get(quiz.course_id, studentId);
+  if (!enrolled) {
+    res.status(403).json({ error: 'Forbidden: Bạn chưa ghi danh lớp học phần này' });
     return;
   }
 
@@ -212,7 +236,16 @@ router.get('/:id/result', authMiddleware, requireRole('STUDENT'), (req: Authenti
 
 // Giảng viên xem danh sách lượt làm bài và điểm của sinh viên
 router.get('/:id/attempts', authMiddleware, requireRole('LECTURER', 'ADMIN'), (req: AuthenticatedRequest, res: Response) => {
-  const quizId = req.params.id;
+  const quizId = String(req.params.id);
+  const quiz = db.prepare('SELECT q.id, c.lecturer_id FROM quizzes q JOIN courses c ON c.id = q.course_id WHERE q.id = ?').get(quizId) as any;
+  if (!quiz) {
+    res.status(404).json({ error: 'Không tìm thấy bài kiểm tra' });
+    return;
+  }
+  if (req.user!.role === 'LECTURER' && quiz.lecturer_id !== req.user!.id) {
+    res.status(403).json({ error: 'Forbidden: Bạn không phụ trách lớp học phần này' });
+    return;
+  }
   const attempts = db.prepare(`
     SELECT qa.id, qa.score, qa.started_at, qa.submitted_at, qa.status, qa.version, u.code as student_code, u.name as student_name
     FROM quiz_attempts qa

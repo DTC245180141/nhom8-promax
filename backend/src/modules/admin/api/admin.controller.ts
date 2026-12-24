@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { DatabaseService } from '../../../shared/database/database.service';
 import { authMiddleware, AuthenticatedRequest, requireRole } from '../../../shared/middleware/auth.middleware';
+import { recordAudit } from '../../../shared/audit/audit.service';
 
 const router = Router();
 const db = DatabaseService.getInstance().db;
@@ -23,6 +24,7 @@ router.post('/backup', authMiddleware, requireRole('ADMIN'), (req: Authenticated
   const filename = `ulms-${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite`;
   const target = path.join(backupDir, filename);
   fs.copyFileSync(source, target);
+  recordAudit(req.user!.id, 'BACKUP_DATABASE', 'DATABASE', { filename, sizeBytes: fs.statSync(target).size });
   res.status(201).json({ message: 'Đã sao lưu database', filename, path: target, sizeBytes: fs.statSync(target).size });
 });
 
